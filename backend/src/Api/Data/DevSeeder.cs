@@ -1,0 +1,113 @@
+using Api.Data.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Api.Data;
+
+/// <summary>Geliştirme ortamı için uydurma veri. Tüm kişi, telefon ve plakalar hayalidir.</summary>
+public static class DevSeeder
+{
+    public static async Task SeedAsync(AppDbContext db, string demoPassword)
+    {
+        if (await db.Shops.AnyAsync()) return;
+
+        SeedMainShop(db, demoPassword);
+        SeedSecondShop(db, demoPassword);
+
+        // Tek SaveChanges tek transaction'dır: ya hepsi yazılır ya hiçbiri.
+        await db.SaveChangesAsync();
+    }
+
+    private static void SeedMainShop(AppDbContext db, string password)
+    {
+        var shop = new Shop { Name = "Örnek Oto Tamir", Phone = "0500 000 00 00", NextWorkOrderNo = 3 };
+        db.Add(shop);
+
+        var owner = NewUser(shop, "Demo Patron", "patron", UserRole.Owner, password);
+        var cashier = NewUser(shop, "Demo Kasiyer", "kasiyer", UserRole.Cashier, password);
+        var mechanic = NewUser(shop, "Demo Usta", "usta", UserRole.Mechanic, password);
+        db.AddRange(owner, cashier, mechanic);
+
+        var ali = new Customer { ShopId = shop.Id, FullName = "Ali Örnek", Phone = "0500 000 00 01" };
+        var ayse = new Customer { ShopId = shop.Id, FullName = "Ayşe Deneme", Phone = "0500 000 00 02" };
+        db.AddRange(ali, ayse);
+
+        var alisCar = new Vehicle { ShopId = shop.Id, CustomerId = ali.Id, Plate = "34ABC123", Brand = "Renault", Model = "Clio", Year = 2016 };
+        var aysesCar = new Vehicle { ShopId = shop.Id, CustomerId = ayse.Id, Plate = "06XYZ456", Brand = "Fiat", Model = "Egea", Year = 2020 };
+        db.AddRange(alisCar, aysesCar);
+
+        // Eldeki miktar = alım - kullanım. Yağ: 20 - 4,5 = 15,5
+        var oil = new Part { ShopId = shop.Id, Name = "Motor yağı 5W-30", Code = "YAG-530", Unit = "litre", QuantityOnHand = 15.5m, MinQuantity = 10, SalePrice = 400 };
+        var filter = new Part { ShopId = shop.Id, Name = "Yağ filtresi", Code = "FLT-001", Unit = "adet", QuantityOnHand = 4, MinQuantity = 2, SalePrice = 350 };
+        var brakePad = new Part { ShopId = shop.Id, Name = "Ön fren balatası", Code = "BLT-001", Unit = "takım", QuantityOnHand = 1, MinQuantity = 2, SalePrice = 1500 };
+        db.AddRange(oil, filter, brakePad);
+        db.AddRange(
+            Purchase(oil, owner, 20),
+            Purchase(filter, owner, 5),
+            Purchase(brakePad, owner, 1));
+
+        // Teslim edilmiş iş: 4,5 x 400 + 350 + 750 = 2900 TL, 2000 TL'si ödendi, 900 TL veresiye.
+        var delivered = new WorkOrder
+        {
+            ShopId = shop.Id, Number = 1, CustomerId = ali.Id, VehicleId = alisCar.Id, AssignedUserId = mechanic.Id,
+            Status = WorkOrderStatus.Delivered, Complaint = "Periyodik bakım", OdometerKm = 120_000,
+            DeliveredAt = DateTimeOffset.UtcNow,
+        };
+        var oilItem = PartItem(delivered, oil, 4.5m);
+        var filterItem = PartItem(delivered, filter, 1);
+        db.AddRange(delivered, oilItem, filterItem, Labor(delivered, "Bakım işçiliği", 750));
+        db.AddRange(Usage(oilItem, mechanic), Usage(filterItem, mechanic));
+        db.AddRange(
+            new AccountTransaction { ShopId = shop.Id, CustomerId = ali.Id, WorkOrderId = delivered.Id, UserId = cashier.Id, Type = AccountTransactionType.Charge, Amount = 2900 },
+            new AccountTransaction { ShopId = shop.Id, CustomerId = ali.Id, WorkOrderId = delivered.Id, UserId = cashier.Id, Type = AccountTransactionType.Payment, Amount = -2000, PaymentMethod = PaymentMethod.Cash });
+
+        var inProgress = new WorkOrder
+        {
+            ShopId = shop.Id, Number = 2, CustomerId = ayse.Id, VehicleId = aysesCar.Id, AssignedUserId = mechanic.Id,
+            Status = WorkOrderStatus.InProgress, Complaint = "Frenden ses geliyor", OdometerKm = 64_500,
+        };
+        db.AddRange(inProgress, Labor(inProgress, "Fren kontrolü", 500));
+    }
+
+    /// <summary>Dükkanların birbirinin verisini göremediğini denemek için ikinci dükkan.</summary>
+    private static void SeedSecondShop(AppDbContext db, string password)
+    {
+        var shop = new Shop { Name = "Deneme Oto Servis" };
+        var customer = new Customer { ShopId = shop.Id, FullName = "Mehmet Hayali", Phone = "0500 000 00 03" };
+        db.AddRange(shop, customer,
+            NewUser(shop, "Diğer Patron", "patron2", UserRole.Owner, password),
+            // Aynı plaka bilerek iki dükkanda da var: araç iki yere de gitmiş olabilir.
+            new Vehicle { ShopId = shop.Id, CustomerId = customer.Id, Plate = "34ABC123", Brand = "Renault", Model = "Clio" });
+    }
+
+    private static User NewUser(Shop shop, string fullName, string username, UserRole role, string password)
+    {
+        var user = new User { ShopId = shop.Id, FullName = fullName, Username = username, Role = role };
+        user.PasswordHash = new PasswordHasher<User>().HashPassword(user, password);
+        return user;
+    }
+
+    private static StockMovement Purchase(Part part, User user, decimal quantity) => new()
+    {
+        ShopId = part.ShopId, PartId = part.Id, UserId = user.Id,
+        QuantityChange = quantity, Reason = StockMovementReason.Purchase,
+    };
+
+    private static WorkOrderItem PartItem(WorkOrder order, Part part, decimal quantity) => new()
+    {
+        ShopId = order.ShopId, WorkOrderId = order.Id, Type = WorkOrderItemType.Part, PartId = part.Id,
+        Description = part.Name, Quantity = quantity, UnitPrice = part.SalePrice,
+    };
+
+    private static WorkOrderItem Labor(WorkOrder order, string description, decimal price) => new()
+    {
+        ShopId = order.ShopId, WorkOrderId = order.Id, Type = WorkOrderItemType.Labor,
+        Description = description, Quantity = 1, UnitPrice = price,
+    };
+
+    private static StockMovement Usage(WorkOrderItem item, User user) => new()
+    {
+        ShopId = item.ShopId, PartId = item.PartId!.Value, WorkOrderItemId = item.Id, UserId = user.Id,
+        QuantityChange = -item.Quantity, Reason = StockMovementReason.WorkOrder,
+    };
+}

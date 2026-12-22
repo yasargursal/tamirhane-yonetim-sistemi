@@ -1,0 +1,167 @@
+using System.Linq.Expressions;
+using System.Text.Json;
+using Api.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace Api.Data;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<Shop> Shops => Set<Shop>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+    public DbSet<WorkOrderItem> WorkOrderItems => Set<WorkOrderItem>();
+    public DbSet<Part> Parts => Set<Part>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<AccountTransaction> AccountTransactions => Set<AccountTransaction>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder builder)
+    {
+        // Para için varsayılan. Miktar alanları aşağıda ayrıca numeric(12,3) yapılır.
+        builder.Properties<decimal>().HavePrecision(12, 2);
+
+        builder.Properties<UserRole>().HaveConversion<SnakeCaseEnumConverter<UserRole>>();
+        builder.Properties<WorkOrderStatus>().HaveConversion<SnakeCaseEnumConverter<WorkOrderStatus>>();
+        builder.Properties<WorkOrderItemType>().HaveConversion<SnakeCaseEnumConverter<WorkOrderItemType>>();
+        builder.Properties<StockMovementReason>().HaveConversion<SnakeCaseEnumConverter<StockMovementReason>>();
+        builder.Properties<AccountTransactionType>().HaveConversion<SnakeCaseEnumConverter<AccountTransactionType>>();
+        builder.Properties<PaymentMethod>().HaveConversion<SnakeCaseEnumConverter<PaymentMethod>>();
+    }
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<Shop>(e =>
+        {
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.ToTable(t => t.HasCheckConstraint("ck_shops_next_work_order_no", "next_work_order_no > 0"));
+        });
+
+        model.Entity<User>(e =>
+        {
+            ConfigureShopEntity(e);
+            // Giriş ekranında dükkan sorulmadığı için kullanıcı adı tüm sistemde tektir.
+            e.HasIndex(x => x.Username).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint("ck_users_role", EnumCheck<UserRole>("role")));
+        });
+
+        model.Entity<Customer>(e => ConfigureShopEntity(e));
+
+        model.Entity<Vehicle>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<Vehicle, Customer>(e, x => new { x.ShopId, x.CustomerId });
+            e.HasIndex(x => new { x.ShopId, x.Plate }).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint("ck_vehicles_plate", "plate ~ '^[A-Z0-9]+$'"));
+        });
+
+        model.Entity<WorkOrder>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<WorkOrder, Customer>(e, x => new { x.ShopId, x.CustomerId });
+            BelongsTo<WorkOrder, Vehicle>(e, x => new { x.ShopId, x.VehicleId });
+            BelongsTo<WorkOrder, User>(e, x => new { x.ShopId, x.AssignedUserId });
+            e.HasIndex(x => new { x.ShopId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.ShopId, x.Status });
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_work_orders_status", EnumCheck<WorkOrderStatus>("status"));
+                t.HasCheckConstraint("ck_work_orders_odometer_km", "odometer_km >= 0");
+            });
+        });
+
+        model.Entity<Part>(e =>
+        {
+            ConfigureShopEntity(e);
+            e.Property(x => x.QuantityOnHand).HasPrecision(12, 3);
+            e.Property(x => x.MinQuantity).HasPrecision(12, 3);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_parts_quantity_on_hand", "quantity_on_hand >= 0");
+                t.HasCheckConstraint("ck_parts_min_quantity", "min_quantity >= 0");
+                t.HasCheckConstraint("ck_parts_sale_price", "sale_price >= 0");
+            });
+        });
+
+        model.Entity<WorkOrderItem>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<WorkOrderItem, WorkOrder>(e, x => new { x.ShopId, x.WorkOrderId });
+            BelongsTo<WorkOrderItem, Part>(e, x => new { x.ShopId, x.PartId });
+            e.Property(x => x.Quantity).HasPrecision(12, 3);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_work_order_items_quantity", "quantity > 0");
+                t.HasCheckConstraint("ck_work_order_items_unit_price", "unit_price >= 0");
+                // Türü de sınırlar: 'part' ve 'labor' dışındaki değerler iki koşula da uymaz.
+                t.HasCheckConstraint("ck_work_order_items_type_part_id",
+                    "(type = 'part' and part_id is not null) or (type = 'labor' and part_id is null)");
+            });
+        });
+
+        model.Entity<StockMovement>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<StockMovement, Part>(e, x => new { x.ShopId, x.PartId });
+            BelongsTo<StockMovement, WorkOrderItem>(e, x => new { x.ShopId, x.WorkOrderItemId });
+            BelongsTo<StockMovement, User>(e, x => new { x.ShopId, x.UserId });
+            e.Property(x => x.QuantityChange).HasPrecision(12, 3);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_stock_movements_quantity_change", "quantity_change <> 0");
+                t.HasCheckConstraint("ck_stock_movements_reason", EnumCheck<StockMovementReason>("reason"));
+            });
+        });
+
+        model.Entity<AccountTransaction>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<AccountTransaction, Customer>(e, x => new { x.ShopId, x.CustomerId });
+            BelongsTo<AccountTransaction, WorkOrder>(e, x => new { x.ShopId, x.WorkOrderId });
+            BelongsTo<AccountTransaction, User>(e, x => new { x.ShopId, x.UserId });
+            // Kısmi unique indeks: bir iş emri en fazla bir kez borç yazabilir, ödemeler sınırsızdır.
+            e.HasIndex(x => x.WorkOrderId).IsUnique().HasFilter("type = 'charge'");
+            e.ToTable(t =>
+            {
+                // İşareti ve türü birlikte denetler.
+                t.HasCheckConstraint("ck_account_transactions_type_amount",
+                    "(type = 'charge' and amount > 0) or (type = 'payment' and amount < 0) or (type = 'correction' and amount <> 0)");
+                t.HasCheckConstraint("ck_account_transactions_payment_method", EnumCheck<PaymentMethod>("payment_method"));
+            });
+        });
+    }
+
+    private static void ConfigureShopEntity<T>(EntityTypeBuilder<T> e) where T : ShopEntity
+    {
+        e.Property(x => x.Id).ValueGeneratedNever();
+        e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        // unique (shop_id, id): başka tabloların bileşik foreign key ile bağlanabilmesi için.
+        e.HasAlternateKey(x => new { x.ShopId, x.Id });
+        e.HasOne<Shop>().WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    /// <summary>
+    /// (shop_id, xxx_id) → (shop_id, id) ilişkisi. Bir dükkanın kaydı başka dükkanınkine bağlanamaz.
+    /// </summary>
+    private static void BelongsTo<T, TParent>(EntityTypeBuilder<T> e, Expression<Func<T, object?>> foreignKey)
+        where T : ShopEntity where TParent : ShopEntity =>
+        e.HasOne<TParent>().WithMany()
+            .HasForeignKey(foreignKey)
+            .HasPrincipalKey(p => new { p.ShopId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+    private static string EnumCheck<TEnum>(string column) where TEnum : struct, Enum =>
+        $"{column} in ({string.Join(", ", Enum.GetValues<TEnum>().Select(v => $"'{SnakeCaseEnumConverter<TEnum>.ToDb(v)}'"))})";
+}
+
+/// <summary>Enum'ları okunur metin olarak saklar: InProgress → in_progress.</summary>
+public class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, string>(v => ToDb(v), s => FromDb(s))
+    where TEnum : struct, Enum
+{
+    public static string ToDb(TEnum value) => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
+    private static TEnum FromDb(string value) => Enum.Parse<TEnum>(value.Replace("_", ""), ignoreCase: true);
+}

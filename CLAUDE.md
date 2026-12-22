@@ -1,0 +1,201 @@
+# Tamirhane Yönetim Sistemi
+
+Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
+Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
+
+**Durum (22 Aralık 2026):** 1. adım (iskelet ve veritabanı) tamamlandı. Sıradaki iş, aşağıdaki "Yol haritası" bölümünün 2. adımı. Kurulum adımları `README.md` dosyasında.
+
+## Claude için çalışma kuralları
+
+- Türkçe ve sade yaz. Kod, tablo ve değişken adları İngilizce olsun.
+- Bu bir öğrenme projesi. Önemli bir karar veya yeni bir kavram geçtiğinde nedenini kısaca açıkla. Yaşar her parçayı mülakatta anlatabilmeli.
+- Küçük adımlarla ilerle. Her adımın sonunda çalışan bir şey olsun ve nasıl deneneceğini söyle.
+- Kapsam dışında yeni bir modül eklemeden önce sor.
+- Yalnızca uydurma müşteri, telefon ve plaka kullan. Şifre ve anahtarları repoya koyma.
+- Bir karar değişirse bu dosyayı da güncelle.
+
+## Kararların durumu
+
+| Konu | Durum |
+|---|---|
+| Sanayi dükkanları için sistem | Yaşar'ın fikri |
+| Önce çalışan sürüm, sonra ustalardan gelen geri bildirimle geliştirme | Yaşar'ın kararı |
+| Kodun terminalde yazılması | Yaşar'ın kararı |
+| İlk dükkan türünün oto tamirhanesi olması | Claude önerdi, Yaşar itiraz etmeden "başlayalım" dedi |
+| İlk sürümün kapsamı ve teknolojiler | Claude'un önerisi, Yaşar bu dosyanın bunlarla hazırlanmasını istedi |
+| Veritabanı tasarımı ve iş kuralları | Claude'un taslağı, 1. adımda uygulandı. Yaşar ayrıntılı incelemedi |
+| Kaldırılan satırın silinmeyip `removed_at` ile işaretlenmesi | Claude önerdi, Yaşar onayladı |
+
+Şu an danışılacak bir dükkan yok. İş akışıyla ilgili varsayımlar gerçek ustalarla doğrulanmadı, bu yüzden değişebilir.
+
+## Çözülen sorun
+
+Birçok küçük dükkanda işler defter, WhatsApp ve ustanın hafızasıyla yürür. "Bu araca geçen sefer ne yaptık?" ve "Kimin ne kadar borcu var?" sorularının cevabı kaybolur. Hazır programlar zaten var, bu projenin farkı sadelik olmalı. Arayüz telefonda rahat kullanılmalı.
+
+Temel akış:
+
+1. Araç gelir, plaka girilir. Kayıtlıysa geçmişi görünür, değilse müşteri ve araç eklenir.
+2. İş emri açılır.
+3. Parça ve işçilik eklenir. Eklenen parça stoktan düşer.
+4. İş biter, müşteriye haber verilir (ilk sürümde sistem dışından, telefonla).
+5. Araç teslim edilir. Tutar ödenir veya veresiye kalır.
+
+## İlk sürümün kapsamı
+
+- Müşteri ve araç kaydı, plakayla geçmişi görme
+- İş emri: bekliyor, yapılıyor, hazır, teslim edildi
+- Parça stoğu
+- Veresiye (cari hesap) takibi
+- Bunların çalışması için gereken giriş ekranı ve roller
+
+**Sonraya kalanlar:** sesle iş emri (yıldız özellik), fotoğraftan plaka okuma, otomatik müşteri bildirimi, işlem kaydı ekranı.
+
+**Kapsam dışı:** genel muhasebe, e-fatura, insan kaynakları.
+
+## Teknoloji
+
+| Katman | Seçim | Not |
+|---|---|---|
+| Backend | ASP.NET Core, .NET 10 (LTS) | .NET 8 ve 9'un desteği Kasım 2026'da bitti |
+| Veri erişimi | EF Core 10 + Npgsql | Şema migration ile yönetilir |
+| Veritabanı | PostgreSQL | Docker ile çalışır |
+| Arayüz | React + TypeScript, [Shadcn Admin](https://github.com/satnaing/shadcn-admin) | MIT lisanslı; lisans metnini repoda koru, README'de belirt |
+| Test | xUnit + Testcontainers | Stok ve yetki testleri gerçek PostgreSQL'de koşmalı |
+| Çalıştırma | Docker Compose | |
+
+Shadcn Admin'in renk, logo ve yazı tipini değiştir, kullanılmayan demo sayfalarını sil.
+
+Önerilen klasör yapısı:
+
+```
+backend/
+  src/Api/          tek proje; modüller klasörlerle ayrılır
+  tests/Api.Tests/
+frontend/
+docker-compose.yml
+CLAUDE.md
+README.md
+```
+
+Tek backend projesiyle başla. Katmanlı mimari veya mikroservis bu boyut için gereksiz karmaşıklık getirir.
+
+## Veritabanı tasarımı (taslak)
+
+Genel kurallar:
+
+- Anahtarlar `uuid`. Zamanlar `timestamptz` ve UTC; ekranda Türkiye saatiyle gösterilir.
+- Para `numeric(12,2)`, miktar `numeric(12,3)` (litreyle satılan yağ gibi). `float` kullanma.
+- `shops` dışındaki her tabloda `shop_id` bulunur. Çok dükkan desteğini sonradan eklemek zordur, o yüzden baştan konur.
+- Bir dükkanın kaydı başka dükkanın kaydına bağlanamasın diye ilişkiler `(shop_id, id)` üzerinden kurulur. Bunun için hedef tabloda `unique (shop_id, id)` gerekir.
+
+```mermaid
+erDiagram
+  shops ||--o{ users : ""
+  shops ||--o{ customers : ""
+  shops ||--o{ parts : ""
+  customers ||--o{ vehicles : ""
+  customers ||--o{ work_orders : ""
+  vehicles ||--o{ work_orders : ""
+  work_orders ||--o{ work_order_items : ""
+  parts ||--o{ work_order_items : ""
+  parts ||--o{ stock_movements : ""
+  work_order_items ||--o{ stock_movements : ""
+  customers ||--o{ account_transactions : ""
+  work_orders ||--o{ account_transactions : ""
+```
+
+Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabilen alanı gösterir.
+
+| Tablo | Alanlar |
+|---|---|
+| `shops` | id, name, phone?, next_work_order_no |
+| `users` | id, full_name, username (unique), password_hash, role (`owner`, `cashier`, `mechanic`), is_active |
+| `customers` | id, full_name, phone?, note? |
+| `vehicles` | id, customer_id, plate, brand?, model?, year? |
+| `work_orders` | id, number, customer_id, vehicle_id, assigned_user_id?, status, complaint, odometer_km?, delivered_at? |
+| `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, removed_at? |
+| `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, is_active |
+| `stock_movements` | id, part_id, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), work_order_item_id?, user_id, note? |
+| `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`), amount, payment_method?, user_id, note? |
+
+Kısıtlar ve indeksler:
+
+- `vehicles`: `unique (shop_id, plate)`. Plaka boşluksuz ve büyük harfle saklanır (`34ABC123`), ekranda boşluklu gösterilir.
+- `work_orders`: `unique (shop_id, number)`; ayrıca `(shop_id, status)` ve `(shop_id, vehicle_id)` indeksleri.
+- `parts`: `check (quantity_on_hand >= 0)`.
+- `work_order_items`: `quantity > 0`. `part` satırında `part_id` dolu, `labor` satırında boş olmalı.
+- `account_transactions`: `(shop_id, customer_id)` indeksi. `charge` artı, `payment` eksi tutardır; `correction` iki yönde olabilir. `payment_method`: `cash`, `card`, `transfer`.
+
+## İş kuralları
+
+**İş emri**
+- Durumlar: `waiting`, `in_progress`, `ready`, `delivered`. Sohbette olmayan `cancelled` durumunu da öneriyorum, çünkü müşteri vazgeçebilir.
+- Araç satılıp sahibi değişebilir. Bu yüzden iş emri, o günkü müşteriyi kendi üzerinde de tutar.
+- Parça adı ve fiyatı satıra kopyalanır. Parçanın fiyatı sonradan değişince eski iş emirleri değişmez.
+- Satır silinmez, `removed_at` doldurulur. Stok hareketleri satıra bağlı kaldığı için silmeye veritabanı da izin vermez. Toplam hesaplanırken kaldırılan satırlar atlanır.
+- Teslim edilen iş emrinin satırları kilitlenir.
+- Numara, `shops.next_work_order_no` aynı transaction içinde artırılarak alınır.
+
+**Stok**
+- Parça iş emrine eklenince stok düşer, satır kaldırılınca veya iş emri iptal edilince geri gelir.
+- `quantity_on_hand` yalnızca bir `stock_movements` kaydıyla aynı transaction içinde değişir. Hareketler silinmez, hatalar ters kayıtla düzeltilir.
+- İki kişi son parçayı aynı anda kullanabilir. Önce okuyup sonra yazmak yerine tek sorgu kullan:
+
+```sql
+UPDATE parts
+SET quantity_on_hand = quantity_on_hand - @qty
+WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
+```
+
+  Etkilenen satır sayısı 0 ise "stok yetersiz" hatası dön (HTTP 409) ve transaction'ı geri al.
+
+**Veresiye**
+- Teslimde iş emrinin toplamı kadar `charge` yazılır. Ödeme alındıysa aynı transaction içinde `payment` de yazılır.
+- Müşterinin borcu, hareketlerinin toplamıdır. Bakiye ayrı bir alanda tutulmaz.
+- Kısmi ödeme mümkündür. Bir iş emri için ikinci kez `charge` yazılamaz (kısmi unique indeks: `where type = 'charge'`).
+
+**Yetki**
+
+| İşlem | Usta | Kasiyer | Patron |
+|---|:-:|:-:|:-:|
+| Müşteri, araç ve iş emri görme, ekleme | ✓ | ✓ | ✓ |
+| İş emrine parça ve işçilik ekleme | ✓ | ✓ | ✓ |
+| Teslim etme, ödeme alma, borçları görme | | ✓ | ✓ |
+| Stok girişi | | ✓ | ✓ |
+| Fiyat, stok ve hesap düzeltme, kullanıcı yönetimi | | | ✓ |
+
+- `shop_id` hiçbir zaman istekten alınmaz, oturumdaki kullanıcıdan okunur. EF Core global query filter ile tüm sorgulara uygulanır. Ham SQL'de filtreyi elle yaz.
+- Yetki kontrolü backend'de yapılır, arayüzde düğmeyi gizlemek yetmez.
+- Giriş için ASP.NET Core Identity'nin şifre özetleme aracını ve HttpOnly çerez kullan. Giriş denemelerini sınırla.
+
+## Yol haritası
+
+1. **İskelet ve veritabanı:** repo, Docker Compose ile PostgreSQL, API projesi, tablolar, migration, uydurma başlangıç verisi.
+   *Bitti sayılır:* tek komutla veritabanı kalkıyor, API sağlık kontrolü yanıt veriyor, tablolar oluşuyor.
+2. **Giriş, roller ve dükkan ayrımı.**
+   *Bitti sayılır:* bir dükkanın kullanıcısının diğerinin verisini göremediğini gösteren test geçiyor.
+3. **Müşteri, araç ve iş emri API'si.**
+   *Bitti sayılır:* plakayla aracın geçmişi geliyor.
+4. **Stok ve veresiye.**
+   *Bitti sayılır:* son parçayı aynı anda isteyen iki istekten yalnızca biri başarılı oluyor ve bunu test kanıtlıyor.
+5. **Arayüz:** giriş, plaka arama, iş emri, stok ve borç ekranları. Telefonda denenir.
+6. **Canlıya alma:** demo adresi, test kullanıcısı, README. **Bu noktada CV'ye yazılabilir.**
+7. **Sonrası:** işlem kaydı, sesle iş emri, plaka okuma ve ustalardan gelen istekler.
+
+## Açık sorular
+
+Bunlar 1. adımı engellemez. Yanında, cevap gelene kadar kullanılacak varsayım var.
+
+- KDV ayrı gösterilecek mi? *Varsayım:* fiyatlar KDV dahil girilir, ayrı hesap yapılmaz.
+- Parçanın alış fiyatı ve kârı takip edilecek mi? *Varsayım:* ilk sürümde hayır.
+- Stokta görünmeyen parça takılabilecek mi? *Varsayım:* hayır, önce stok girişi yapılır.
+- Uygulamanın adı ne olacak?
+
+Bir dükkanla konuşma fırsatı çıkınca sorulacaklar:
+
+1. Gelen işi nereye yazıyorsun?
+2. En çok neyi unutuyor veya karıştırıyorsun?
+3. Veresiyeyi nasıl takip ediyorsun?
+4. Daha önce program denedin mi, neden bıraktın?
+
+Ad, telefon ve plaka kişisel veridir. Gerçek bir dükkana kurmadan önce KVKK konusu ayrıca ele alınmalı.
