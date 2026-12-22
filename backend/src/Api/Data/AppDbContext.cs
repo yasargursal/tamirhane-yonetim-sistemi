@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using System.Text.Json;
+using Api.Auth;
 using Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -7,8 +8,11 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser currentUser) : DbContext(options)
 {
+    // Giriş yapılmamışsa null olur ve filtreler hiçbir kayıt döndürmez.
+    private Guid? CurrentShopId => currentUser.ShopId;
+
     public DbSet<Shop> Shops => Set<Shop>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Customer> Customers => Set<Customer>();
@@ -38,6 +42,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.HasQueryFilter(x => x.Id == CurrentShopId);
             e.ToTable(t => t.HasCheckConstraint("ck_shops_next_work_order_no", "next_work_order_no > 0"));
         });
 
@@ -46,7 +51,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             ConfigureShopEntity(e);
             // Giriş ekranında dükkan sorulmadığı için kullanıcı adı tüm sistemde tektir.
             e.HasIndex(x => x.Username).IsUnique();
-            e.ToTable(t => t.HasCheckConstraint("ck_users_role", EnumCheck<UserRole>("role")));
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_users_role", EnumCheck<UserRole>("role"));
+                t.HasCheckConstraint("ck_users_username", $"username ~ '{User.UsernamePattern}'");
+            });
         });
 
         model.Entity<Customer>(e => ConfigureShopEntity(e));
@@ -135,10 +144,38 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
     }
 
-    private static void ConfigureShopEntity<T>(EntityTypeBuilder<T> e) where T : ShopEntity
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        EnsureOwnShop();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        EnsureOwnShop();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// Query filter yalnızca okumayı korur. Bu kontrol, hatalı bir kodun başka dükkana yazmasını engeller.
+    /// Oturum yoksa (başlangıç verisi gibi) kontrol yapılmaz.
+    /// </summary>
+    private void EnsureOwnShop()
+    {
+        if (CurrentShopId is not { } shopId) return;
+
+        var foreign = ChangeTracker.Entries<ShopEntity>().FirstOrDefault(e =>
+            e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted && e.Entity.ShopId != shopId);
+        if (foreign is not null)
+            throw new InvalidOperationException($"{foreign.Metadata.ClrType.Name} kaydı oturumdaki dükkana ait değil.");
+    }
+
+    private void ConfigureShopEntity<T>(EntityTypeBuilder<T> e) where T : ShopEntity
     {
         e.Property(x => x.Id).ValueGeneratedNever();
         e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        // Dükkan ayrımı: bu tablolara giden her EF sorgusuna "shop_id = oturumdaki dükkan" eklenir. Ham SQL'e eklenmez.
+        e.HasQueryFilter(x => x.ShopId == CurrentShopId);
         // unique (shop_id, id): başka tabloların bileşik foreign key ile bağlanabilmesi için.
         e.HasAlternateKey(x => new { x.ShopId, x.Id });
         e.HasOne<Shop>().WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);

@@ -1,4 +1,8 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Api.Auth;
 using Api.Data;
+using Api.Users;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,6 +12,12 @@ builder.Services.AddDbContext<AppDbContext>(options => options
     .UseSnakeCaseNamingConvention());
 
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
+
+builder.Services.AddShopAuth(builder.Environment);
+builder.Services.AddProblemDetails();
+builder.Services.AddValidation(); // istek kayıtlarındaki [Required] gibi kuralları uygular
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(
+    new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false)));
 
 var app = builder.Build();
 
@@ -24,6 +34,14 @@ if (app.Environment.IsDevelopment())
     await DevSeeder.SeedAsync(db, demoPassword);
 }
 
-app.MapHealthChecks("/health");
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseRateLimiter();
+app.UseAuthentication(); // kimsin?
+app.UseAuthorization(); // buna yetkin var mı?
+
+app.MapHealthChecks("/health").AllowAnonymous();
+app.MapAuthEndpoints();
+app.MapUserEndpoints();
 
 app.Run();

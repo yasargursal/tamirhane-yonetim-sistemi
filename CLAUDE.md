@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (22 Aralık 2026):** 1. adım (iskelet ve veritabanı) tamamlandı. Sıradaki iş, aşağıdaki "Yol haritası" bölümünün 2. adımı. Kurulum adımları `README.md` dosyasında.
+**Durum (22 Aralık 2026):** 1. adım (iskelet ve veritabanı) ve 2. adım (giriş, roller, dükkan ayrımı) tamamlandı. Sıradaki iş, aşağıdaki "Yol haritası" bölümünün 3. adımı. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -164,9 +164,13 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 | Stok girişi | | ✓ | ✓ |
 | Fiyat, stok ve hesap düzeltme, kullanıcı yönetimi | | | ✓ |
 
-- `shop_id` hiçbir zaman istekten alınmaz, oturumdaki kullanıcıdan okunur. EF Core global query filter ile tüm sorgulara uygulanır. Ham SQL'de filtreyi elle yaz.
+- `shop_id` hiçbir zaman istekten alınmaz, oturumdaki kullanıcıdan okunur. EF Core global query filter ile tüm sorgulara uygulanır. Ham SQL'de filtreyi elle yaz. `IgnoreQueryFilters` yalnızca giriş, oturum doğrulama ve başlangıç verisinde kullanılır. Başka dükkana yazmayı `AppDbContext.SaveChanges` içindeki kontrol engeller.
 - Yetki kontrolü backend'de yapılır, arayüzde düğmeyi gizlemek yetmez.
-- Giriş için ASP.NET Core Identity'nin şifre özetleme aracını ve HttpOnly çerez kullan. Giriş denemelerini sınırla.
+- Giriş için ASP.NET Core Identity'nin şifre özetleme aracını ve HttpOnly çerez kullan. Giriş denemeleri IP başına dakikada 10 ile sınırlıdır.
+- Yetkisi belirtilmeyen her endpoint giriş ister. Herkese açık olanlar `AllowAnonymous` ile işaretlenir.
+- Oturum 12 saat sürer. Kullanıcı kapatılınca, rolü veya şifresi değişince açık oturumu hemen düşer.
+- Kullanıcı adı tüm sistemde tektir ve küçük harflidir (`a-z 0-9 . _ -`). Kullanıcı silinmez, `is_active` ile kapatılır.
+- Patron kendi rolünü değiştiremez ve kendi hesabını kapatamaz.
 
 ## Yol haritası
 
@@ -179,7 +183,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 4. **Stok ve veresiye.**
    *Bitti sayılır:* son parçayı aynı anda isteyen iki istekten yalnızca biri başarılı oluyor ve bunu test kanıtlıyor.
 5. **Arayüz:** giriş, plaka arama, iş emri, stok ve borç ekranları. Telefonda denenir.
-6. **Canlıya alma:** demo adresi, test kullanıcısı, README. **Bu noktada CV'ye yazılabilir.**
+6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında gerçek IP için forwarded headers ayarla, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır. Çerez anahtarlarını (Data Protection) kalıcı bir yerde sakla. **Bu noktada CV'ye yazılabilir.**
 7. **Sonrası:** işlem kaydı, sesle iş emri, plaka okuma ve ustalardan gelen istekler.
 
 ## Açık sorular

@@ -351,6 +351,8 @@ namespace Api.Data.Migrations
                     b.ToTable("users", null, t =>
                         {
                             t.HasCheckConstraint("ck_users_role", "role in ('owner', 'cashier', 'mechanic')");
+
+                            t.HasCheckConstraint("ck_users_username", "username ~ '^[a-z0-9._-]+$'");
                         });
                 });
 

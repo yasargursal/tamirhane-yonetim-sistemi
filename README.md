@@ -2,11 +2,11 @@
 
 Oto tamirhaneleri için sade bir yönetim sistemi: plakayla araç geçmişi, iş emri, stok ve veresiye takibi.
 
-**Durum:** Geliştiriliyor. Şu an veritabanı ve API iskeleti hazır.
+**Durum:** Geliştiriliyor. Şu an veritabanı, giriş, roller ve dükkan ayrımı hazır.
 
 ## Teknolojiler
 
-ASP.NET Core (.NET 10), EF Core, PostgreSQL, Docker Compose
+ASP.NET Core (.NET 10), EF Core, PostgreSQL, Docker Compose, xUnit, Testcontainers
 
 ## Kurulum
 
@@ -38,11 +38,29 @@ curl http://localhost:5154/health
 
 `Healthy` yanıtı, API'nin veritabanına bağlanabildiğini gösterir.
 
+Giriş yapmak için (demo kullanıcıları: `patron`, `kasiyer`, `usta`; ikinci dükkanın patronu: `patron2`):
+
+```bash
+curl -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"username":"patron","password":"DEMO_KULLANICI_SIFRESI"}' http://localhost:5154/api/auth/login
+curl -b cookies.txt http://localhost:5154/api/users
+```
+
 Tablolara bakmak için:
 
 ```bash
 docker compose exec db psql -U tamirhane
 ```
+
+## Testler
+
+Docker açıkken:
+
+```bash
+dotnet test backend
+```
+
+Testler geçici bir PostgreSQL'de koşar, geliştirme verisine dokunmaz.
 
 ## Veritabanı şemasını değiştirme
 

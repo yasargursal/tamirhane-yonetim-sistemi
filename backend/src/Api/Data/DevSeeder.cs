@@ -9,7 +9,8 @@ public static class DevSeeder
 {
     public static async Task SeedAsync(AppDbContext db, string demoPassword)
     {
-        if (await db.Shops.AnyAsync()) return;
+        // Oturum olmadığı için filtre kapatılmazsa hep boş görünür ve veri her açılışta yeniden eklenirdi.
+        if (await db.Shops.IgnoreQueryFilters().AnyAsync()) return;
 
         SeedMainShop(db, demoPassword);
         SeedSecondShop(db, demoPassword);
