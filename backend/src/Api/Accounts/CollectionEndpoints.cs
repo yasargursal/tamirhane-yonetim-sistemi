@@ -18,7 +18,7 @@ public static class CollectionEndpoints
     public static void MapCollectionEndpoints(this IEndpointRouteBuilder app) =>
         app.MapGet("/api/collections", GetAsync).WithTags("Borç ve ödeme").RequireAuthorization(AuthSetup.OwnerOnly);
 
-    /// <summary>Bugün ve bu ay alınan ödemeler. Hesap düzeltmesi kasaya giren para olmadığı için sayılmaz.</summary>
+    /// <summary>Bugün ve bu ay alınan ödemeler. Hesap düzeltmesi ve iptal edilen ödeme sayılmaz.</summary>
     private static async Task<CollectionsResponse> GetAsync(AppDbContext db, TimeProvider clock)
     {
         var today = TurkeyTime.Today(clock);
@@ -27,7 +27,8 @@ public static class CollectionEndpoints
 
         // Ödeme eksi tutarla saklanır, burada artıya çevrilir.
         var totals = await db.AccountTransactions
-            .Where(t => t.Type == AccountTransactionType.Payment && t.CreatedAt >= monthStart)
+            .Where(t => t.Type == AccountTransactionType.Payment && t.CreatedAt >= monthStart
+                && !db.AccountTransactions.Any(c => c.CancelsTransactionId == t.Id))
             .GroupBy(t => t.PaymentMethod)
             .Select(g => new
             {

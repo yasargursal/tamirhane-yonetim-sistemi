@@ -127,7 +127,7 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, removed_at? |
 | `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, is_active |
 | `stock_movements` | id, part_id, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), work_order_item_id?, user_id, note?, idempotency_key? |
-| `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`), amount, payment_method?, user_id, note?, idempotency_key? |
+| `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`, `cancellation`), amount, payment_method?, cancels_transaction_id?, user_id, note?, idempotency_key? |
 
 Kısıtlar ve indeksler:
 
@@ -136,7 +136,7 @@ Kısıtlar ve indeksler:
 - `parts`: `check (quantity_on_hand >= 0)`.
 - `stock_movements`: `unique (shop_id, idempotency_key)`.
 - `work_order_items`: `quantity > 0`. `part` satırında `part_id` dolu, `labor` satırında boş olmalı.
-- `account_transactions`: `(shop_id, customer_id)` indeksi, `unique (shop_id, idempotency_key)`. `charge` artı, `payment` eksi tutardır; `correction` iki yönde olabilir. `payment_method`: `cash`, `card`, `transfer`.
+- `account_transactions`: `(shop_id, customer_id)` indeksi, `unique (shop_id, idempotency_key)`. `charge` artı, `payment` eksi tutardır; `correction` iki yönde olabilir, `cancellation` artıdır ve `cancels_transaction_id` ile iptal ettiği ödemeye bağlanır (`unique (shop_id, cancels_transaction_id)`). `payment_method`: `cash`, `card`, `transfer`.
 
 ## İş kuralları
 
@@ -179,7 +179,8 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 - Ödeme borçtan fazla olamaz. Aynı anda gelen ödemeler için müşteri satırı `FOR UPDATE` ile kilitlenir.
 - Müşterinin borcu, hareketlerinin toplamıdır. Bakiye ayrı bir alanda tutulmaz.
 - Ödeme ve hesap düzeltme isteği `Idempotency-Key` başlığı ister. Aynı anahtar ikinci kez gelirse yeni kayıt yazılmaz, güncel hesap döner. Anahtar aynı ama tutar farklıysa 409 döner.
-- Özet ekranındaki gün ve ay Türkiye saatine göre başlar. Yalnızca `payment` sayılır, `correction` kasaya giren para değildir. Bu yüzden yanlış girilen bir ödeme düzeltilince borç düzelir ama alınan ödeme toplamı değişmez.
+- Özet ekranındaki gün ve ay Türkiye saatine göre başlar. Yalnızca `payment` sayılır, `correction` kasaya giren para değildir. İptal edilen ödeme sayılmaz, ödemenin alındığı günün toplamından da çıkar.
+- Yanlış girilen ödemeyi patron, nedenini yazarak iptal eder. Ödeme silinmez, ters kayıt (`cancellation`) yazılır ve borç geri gelir. Bir ödeme bir kez iptal edilebildiği için bu istek `Idempotency-Key` istemez. İptal geri alınamaz, gerekirse ödeme yeniden girilir.
 - Kısmi ödeme mümkündür. Bir iş emri için ikinci kez `charge` yazılamaz (kısmi unique indeks: `where type = 'charge'`).
 
 **Yetki**
@@ -190,7 +191,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 | İş emrine parça ve işçilik ekleme | ✓ | ✓ | ✓ |
 | Teslim etme, ödeme alma, borçları görme | | ✓ | ✓ |
 | Stok girişi | | ✓ | ✓ |
-| Fiyat, stok ve hesap düzeltme, kullanıcı yönetimi | | | ✓ |
+| Fiyat, stok ve hesap düzeltme, ödeme iptali, kullanıcı yönetimi | | | ✓ |
 | Özet ekranı (alınan ödemelerin toplamı) | | | ✓ |
 
 - `shop_id` hiçbir zaman istekten alınmaz, oturumdaki kullanıcıdan okunur. EF Core global query filter ile tüm sorgulara uygulanır. Ham SQL'de filtreyi elle yaz. `IgnoreQueryFilters` yalnızca giriş, oturum doğrulama ve başlangıç verisinde kullanılır. Başka dükkana yazmayı `AppDbContext.SaveChanges` içindeki kontrol engeller.

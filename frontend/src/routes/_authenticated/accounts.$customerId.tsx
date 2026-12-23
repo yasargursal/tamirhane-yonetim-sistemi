@@ -6,11 +6,16 @@ import { ApiError } from '@/lib/api'
 import { formatDate, formatMoney, formatMoneyChange } from '@/lib/format'
 import { accountQuery, meQuery } from '@/lib/queries'
 import { type Account, type AccountTransaction } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
 import { PhoneButton } from '@/components/phone-button'
-import { CorrectionForm, PaymentForm } from '@/features/accounts/account-forms'
+import {
+  CancelPaymentForm,
+  CorrectionForm,
+  PaymentForm,
+} from '@/features/accounts/account-forms'
 import { paymentMethods } from '@/features/accounts/payment-methods'
 
 export const Route = createFileRoute('/_authenticated/accounts/$customerId')({
@@ -46,6 +51,7 @@ function AccountPage() {
 function AccountDetail({ account }: { account: Account }) {
   const { data: me } = useSuspenseQuery(meQuery)
   const [form, setForm] = useState<'payment' | 'correction' | null>(null)
+  const [cancellingId, setCancellingId] = useState<string | null>(null)
   const close = () => setForm(null)
   const hasDebt = account.balance > 0
 
@@ -99,26 +105,51 @@ function AccountDetail({ account }: { account: Account }) {
         ) : (
           <ul className='divide-y rounded-xl border bg-card px-4 shadow-xs'>
             {account.transactions.map((transaction) => (
-              <li
-                key={transaction.id}
-                className='flex items-start justify-between gap-3 py-3'
-              >
-                <span className='min-w-0'>
-                  <span className='block font-medium'>
-                    {describe(transaction)}
-                  </span>
-                  {transaction.note && (
-                    <span className='block break-words'>
-                      {transaction.note}
+              <li key={transaction.id} className='py-3'>
+                <div className='flex items-start justify-between gap-3'>
+                  <span className='min-w-0'>
+                    <span className='block font-medium'>
+                      {describe(transaction)}
+                      {transaction.isCancelled && ' (iptal edildi)'}
                     </span>
-                  )}
-                  <span className='block text-sm text-muted-foreground'>
-                    {formatDate(transaction.createdAt)}, {transaction.userName}
+                    {transaction.note && (
+                      <span className='block break-words'>
+                        {transaction.note}
+                      </span>
+                    )}
+                    <span className='block text-sm text-muted-foreground'>
+                      {formatDate(transaction.createdAt)},{' '}
+                      {transaction.userName}
+                    </span>
                   </span>
-                </span>
-                <span className='shrink-0 font-semibold tabular-nums'>
-                  {formatMoneyChange(transaction.amount)}
-                </span>
+                  <span
+                    className={cn(
+                      'shrink-0 font-semibold tabular-nums',
+                      transaction.isCancelled &&
+                        'text-muted-foreground line-through'
+                    )}
+                  >
+                    {formatMoneyChange(transaction.amount)}
+                  </span>
+                </div>
+                {me.role === 'owner' &&
+                  transaction.type === 'payment' &&
+                  !transaction.isCancelled &&
+                  (cancellingId === transaction.id ? (
+                    <CancelPaymentForm
+                      account={account}
+                      payment={transaction}
+                      onClose={() => setCancellingId(null)}
+                    />
+                  ) : (
+                    <Button
+                      variant='outline'
+                      className='mt-2 h-11 bg-card'
+                      onClick={() => setCancellingId(transaction.id)}
+                    >
+                      İptal et
+                    </Button>
+                  ))}
               </li>
             ))}
           </ul>
@@ -140,6 +171,8 @@ function describe({
       const method = paymentMethods.find((m) => m.value === paymentMethod)
       return method ? `Ödeme, ${method.label.toLowerCase()}` : 'Ödeme'
     }
+    case 'cancellation':
+      return 'Ödeme iptali'
     case 'correction':
       return 'Düzeltme'
   }

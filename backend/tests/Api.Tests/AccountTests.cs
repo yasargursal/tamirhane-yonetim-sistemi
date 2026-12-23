@@ -86,6 +86,57 @@ public class AccountTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Cancelled_payment_restores_the_debt_once_and_leaves_the_summary()
+    {
+        var owner = await api.LoginAsync("patron");
+        var (url, customerId) = await CreateReadyOrderAsync(owner, 1000);
+        await SendAsync(owner, HttpMethod.Post, $"{url}/delivery", new { });
+        var before = await CollectedTodayAsync(owner);
+
+        await PayAsync(owner, customerId, 100, Guid.NewGuid());
+        var account = await SendAsync(owner, HttpMethod.Post, $"/api/customers/{customerId}/payments", new { amount = 600, method = "card" });
+        Assert.Equal(before + 700, await CollectedTodayAsync(owner));
+        var payment = account.GetProperty("transactions").EnumerateArray().Single(t => t.GetProperty("amount").GetDecimal() == -600);
+        var cancelUrl = $"/api/customers/{customerId}/payments/{payment.GetProperty("id").GetGuid()}/cancellation";
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => owner.PostAsJsonAsync(cancelUrl, new { note = "Yanlış müşteri" })));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        await AssertBalanceAsync(owner, customerId, 900);
+        Assert.Equal(before + 100, await CollectedTodayAsync(owner));
+
+        var transactions = (await GetAsync(owner, $"/api/customers/{customerId}/account")).GetProperty("transactions").EnumerateArray().ToList();
+        Assert.Single(transactions, t => t.GetProperty("type").GetString() == "cancellation");
+        Assert.Equal(-600, Assert.Single(transactions, t => t.GetProperty("isCancelled").GetBoolean()).GetProperty("amount").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Only_own_payments_can_be_cancelled_and_only_by_the_owner()
+    {
+        var owner = await api.LoginAsync("patron");
+        var (url, customerId) = await CreateReadyOrderAsync(owner, 1000);
+        await SendAsync(owner, HttpMethod.Post, $"{url}/delivery", new { payment = new { amount = 400, method = "cash" } });
+        var transactions = (await GetAsync(owner, $"/api/customers/{customerId}/account")).GetProperty("transactions").EnumerateArray().ToList();
+        string CancelUrl(string type, Guid customer) =>
+            $"/api/customers/{customer}/payments/{transactions.Single(t => t.GetProperty("type").GetString() == type).GetProperty("id").GetGuid()}/cancellation";
+        var body = new { note = "Test" };
+
+        await SendAsync(await api.LoginAsync("kasiyer"), HttpMethod.Post, CancelUrl("payment", customerId), body, HttpStatusCode.Forbidden);
+        await SendAsync(await api.LoginAsync("patron2"), HttpMethod.Post, CancelUrl("payment", customerId), body, HttpStatusCode.NotFound);
+        await SendAsync(owner, HttpMethod.Post, CancelUrl("payment", await CreateCustomerAsync(owner, "Başka Müşteri")), body, HttpStatusCode.NotFound);
+        await SendAsync(owner, HttpMethod.Post, CancelUrl("charge", customerId), body, HttpStatusCode.NotFound);
+        await SendAsync(owner, HttpMethod.Post, CancelUrl("payment", customerId), new { note = "" }, HttpStatusCode.BadRequest);
+        await AssertBalanceAsync(owner, customerId, 600);
+
+        // Teslimde alınan ödeme de iptal edilebilir.
+        await SendAsync(owner, HttpMethod.Post, CancelUrl("payment", customerId), body);
+        await AssertBalanceAsync(owner, customerId, 1000);
+    }
+
+    private static async Task<decimal> CollectedTodayAsync(HttpClient client) =>
+        (await GetAsync(client, "/api/collections")).GetProperty("today").GetProperty("total").GetDecimal();
+
+    [Fact]
     public async Task Used_key_with_another_amount_or_without_key_is_rejected()
     {
         var client = await api.LoginAsync("kasiyer");

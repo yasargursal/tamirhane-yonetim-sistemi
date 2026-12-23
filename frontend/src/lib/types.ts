@@ -115,13 +115,14 @@ export type Debtor = {
 
 export type AccountTransaction = {
   id: string
-  type: 'charge' | 'payment' | 'correction'
+  type: 'charge' | 'payment' | 'correction' | 'cancellation'
   amount: number
   paymentMethod: PaymentMethod | null
   workOrderNumber: number | null
   userName: string
   note: string | null
   createdAt: string
+  isCancelled: boolean
 }
 
 export type Account = Debtor & { transactions: AccountTransaction[] }

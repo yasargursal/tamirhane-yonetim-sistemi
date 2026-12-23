@@ -150,6 +150,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             BelongsTo<AccountTransaction, Customer>(e, x => new { x.ShopId, x.CustomerId });
             BelongsTo<AccountTransaction, WorkOrder>(e, x => new { x.ShopId, x.WorkOrderId });
             BelongsTo<AccountTransaction, User>(e, x => new { x.ShopId, x.UserId });
+            BelongsTo<AccountTransaction, AccountTransaction>(e, x => new { x.ShopId, x.CancelsTransactionId });
+            // Bir ödeme en fazla bir kez iptal edilebilir.
+            e.HasIndex(x => new { x.ShopId, x.CancelsTransactionId }).IsUnique();
             // Kısmi unique indeks: bir iş emri en fazla bir kez borç yazabilir, ödemeler sınırsızdır.
             e.HasIndex(x => x.WorkOrderId).IsUnique().HasFilter("type = 'charge'");
             // Teslimde yazılan kayıtlarda anahtar boştur, PostgreSQL boş değerleri birbirinin aynısı saymaz.
@@ -158,7 +161,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             {
                 // İşareti ve türü birlikte denetler.
                 t.HasCheckConstraint("ck_account_transactions_type_amount",
-                    "(type = 'charge' and amount > 0) or (type = 'payment' and amount < 0) or (type = 'correction' and amount <> 0)");
+                    "(type = 'charge' and amount > 0) or (type = 'payment' and amount < 0) or (type = 'correction' and amount <> 0) or (type = 'cancellation' and amount > 0)");
+                t.HasCheckConstraint("ck_account_transactions_cancels", "(type = 'cancellation') = (cancels_transaction_id is not null)");
                 t.HasCheckConstraint("ck_account_transactions_payment_method", EnumCheck<PaymentMethod>("payment_method"));
             });
         });

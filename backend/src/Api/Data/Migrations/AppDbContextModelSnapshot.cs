@@ -33,6 +33,10 @@ namespace Api.Data.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("amount");
 
+                    b.Property<Guid?>("CancelsTransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancels_transaction_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -83,6 +87,10 @@ namespace Api.Data.Migrations
                         .HasDatabaseName("ix_account_transactions_work_order_id")
                         .HasFilter("type = 'charge'");
 
+                    b.HasIndex("ShopId", "CancelsTransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_account_transactions_shop_id_cancels_transaction_id");
+
                     b.HasIndex("ShopId", "CustomerId")
                         .HasDatabaseName("ix_account_transactions_shop_id_customer_id");
 
@@ -98,9 +106,11 @@ namespace Api.Data.Migrations
 
                     b.ToTable("account_transactions", null, t =>
                         {
+                            t.HasCheckConstraint("ck_account_transactions_cancels", "(type = 'cancellation') = (cancels_transaction_id is not null)");
+
                             t.HasCheckConstraint("ck_account_transactions_payment_method", "payment_method in ('cash', 'card', 'transfer')");
 
-                            t.HasCheckConstraint("ck_account_transactions_type_amount", "(type = 'charge' and amount > 0) or (type = 'payment' and amount < 0) or (type = 'correction' and amount <> 0)");
+                            t.HasCheckConstraint("ck_account_transactions_type_amount", "(type = 'charge' and amount > 0) or (type = 'payment' and amount < 0) or (type = 'correction' and amount <> 0) or (type = 'cancellation' and amount > 0)");
                         });
                 });
 
@@ -670,6 +680,13 @@ namespace Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_account_transactions_shops_shop_id");
+
+                    b.HasOne("Api.Data.Entities.AccountTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "CancelsTransactionId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_account_transactions_account_transactions_shop_id_cancels_t");
 
                     b.HasOne("Api.Data.Entities.Customer", null)
                         .WithMany()

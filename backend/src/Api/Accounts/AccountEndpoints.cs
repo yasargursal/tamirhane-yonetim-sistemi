@@ -18,11 +18,13 @@ public record AccountCorrectionRequest(
     [Range(-9_999_999, 9_999_999), DecimalPlaces(2)] decimal Amount,
     [Required, MaxLength(500)] string Note);
 
+public record PaymentCancellationRequest([Required, MaxLength(500)] string Note);
+
 public record DebtorResponse(Guid CustomerId, string FullName, string? Phone, decimal Balance);
 
 public record AccountTransactionResponse(
     Guid Id, AccountTransactionType Type, decimal Amount, PaymentMethod? PaymentMethod,
-    int? WorkOrderNumber, string UserName, string? Note, DateTimeOffset CreatedAt);
+    int? WorkOrderNumber, string UserName, string? Note, DateTimeOffset CreatedAt, bool IsCancelled);
 
 public record AccountResponse(Guid CustomerId, string FullName, string? Phone, decimal Balance, List<AccountTransactionResponse> Transactions);
 
@@ -34,6 +36,7 @@ public static class AccountEndpoints
         group.MapGet("/debtors", ListDebtorsAsync);
         group.MapGet("/customers/{id:guid}/account", GetAccountAsync);
         group.MapPost("/customers/{id:guid}/payments", AddPaymentAsync);
+        group.MapPost("/customers/{id:guid}/payments/{paymentId:guid}/cancellation", CancelPaymentAsync).RequireAuthorization(AuthSetup.OwnerOnly);
         group.MapPost("/customers/{id:guid}/corrections", AddCorrectionAsync).RequireAuthorization(AuthSetup.OwnerOnly);
     }
 
@@ -85,11 +88,7 @@ public static class AccountEndpoints
         var shopId = currentUser.ShopId!.Value;
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        // Müşteri kilitlenir: aynı anda gelen iki ödeme sırayla işlenir, ikisi de eski borcu görüp geçemez.
-        var customer = await db.Customers
-            .FromSql($"SELECT * FROM customers WHERE id = {customerId} AND shop_id = {shopId} FOR UPDATE")
-            .SingleOrDefaultAsync();
-        if (customer is null) return CustomerNotFound();
+        if (await LockCustomerAsync(customerId, shopId, db) is null) return CustomerNotFound();
 
         // Yanıtı yolda kaybolan istek yeniden gönderilmiş olabilir. Bakiyeden önce bakılır: ilk ödeme borcu
         // kapattıysa ikincisi "borçtan fazla" hatası değil, başarılı yanıt almalı.
@@ -116,6 +115,47 @@ public static class AccountEndpoints
         return Results.Ok(await ReadAsync(customerId, db));
     }
 
+    /// <summary>
+    /// Yanlış girilen ödemeyi geri alır. Ödeme silinmez, ona bağlı ters kayıt yazılır: borç geri gelir, özette sayılmaz.
+    /// Bir ödeme yalnızca bir kez iptal edilebildiği için ayrıca Idempotency-Key gerekmez, tekrar gelen istek güncel hesabı alır.
+    /// </summary>
+    private static async Task<IResult> CancelPaymentAsync(
+        Guid id, Guid paymentId, PaymentCancellationRequest request, AppDbContext db, CurrentUser currentUser)
+    {
+        var shopId = currentUser.ShopId!.Value;
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (await LockCustomerAsync(id, shopId, db) is null) return CustomerNotFound();
+
+        var payment = await db.AccountTransactions.AsNoTracking().SingleOrDefaultAsync(t =>
+            t.Id == paymentId && t.CustomerId == id && t.Type == AccountTransactionType.Payment);
+        if (payment is null) return Problems.NotFound("Ödeme bulunamadı.");
+
+        if (!await db.AccountTransactions.AnyAsync(t => t.CancelsTransactionId == paymentId))
+        {
+            db.Add(new AccountTransaction
+            {
+                ShopId = shopId,
+                CustomerId = id,
+                WorkOrderId = payment.WorkOrderId,
+                UserId = currentUser.Id!.Value,
+                Type = AccountTransactionType.Cancellation,
+                Amount = -payment.Amount,
+                PaymentMethod = payment.PaymentMethod,
+                CancelsTransactionId = paymentId,
+                Note = request.Note.Trim(),
+            });
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        return Results.Ok(await ReadAsync(id, db));
+    }
+
+    /// <summary>Müşteri kilitlenir: aynı anda gelen iki işlem sırayla yapılır, ikisi de eski borcu görüp geçemez.</summary>
+    private static Task<Customer?> LockCustomerAsync(Guid customerId, Guid shopId, AppDbContext db) =>
+        db.Customers
+            .FromSql($"SELECT * FROM customers WHERE id = {customerId} AND shop_id = {shopId} FOR UPDATE")
+            .SingleOrDefaultAsync();
+
     private static async Task<AccountResponse?> ReadAsync(Guid customerId, AppDbContext db)
     {
         var customer = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == customerId);
@@ -128,7 +168,8 @@ public static class AccountEndpoints
                 t.Id, t.Type, t.Amount, t.PaymentMethod,
                 db.WorkOrders.Where(w => w.Id == t.WorkOrderId).Select(w => (int?)w.Number).SingleOrDefault(),
                 db.Users.Single(u => u.Id == t.UserId).FullName,
-                t.Note, t.CreatedAt))
+                t.Note, t.CreatedAt,
+                db.AccountTransactions.Any(c => c.CancelsTransactionId == t.Id)))
             .ToListAsync();
         return new AccountResponse(customerId, customer.FullName, customer.Phone, transactions.Sum(t => t.Amount), transactions);
     }

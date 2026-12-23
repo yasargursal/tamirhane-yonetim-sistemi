@@ -18,7 +18,7 @@ Görüntülerdeki bütün kişi, telefon ve plakalar uydurmadır.
 
 - Plakayla araç geçmişi, iş emri, arıza tespiti ve durum geçmişi
 - Parça ve işçilik; eklenen parça stoktan düşer, iptalde geri döner
-- Veresiye takibi, kısmi ödeme, patron için günlük ve aylık özet
+- Veresiye takibi, kısmi ödeme, ödeme iptali, patron için günlük ve aylık özet
 - Yazdırılabilir servis formu
 - Usta, kasiyer ve patron rolleri; telefonda rahat kullanılan arayüz
 

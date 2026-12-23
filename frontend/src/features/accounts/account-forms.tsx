@@ -2,7 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, newIdempotencyKey } from '@/lib/api'
 import { formatMoney, parseNumber } from '@/lib/format'
-import { type Account, type PaymentMethod } from '@/lib/types'
+import {
+  type Account,
+  type AccountTransaction,
+  type PaymentMethod,
+} from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
 import { ChoiceField, FormActions, TextField } from '@/components/field'
 import { paymentMethods } from './payment-methods'
@@ -12,7 +16,7 @@ const formClass = 'space-y-5 rounded-xl border bg-card shadow-xs p-4 sm:p-5'
 
 function useAddTransaction(
   customerId: string,
-  path: 'payments' | 'corrections',
+  path: 'payments' | 'corrections' | `payments/${string}/cancellation`,
   onDone: () => void
 ) {
   const queryClient = useQueryClient()
@@ -93,6 +97,51 @@ export function PaymentForm({ account, onClose }: Props) {
       {save.error && <ErrorMessage>{save.error.message}</ErrorMessage>}
       <FormActions
         submitLabel={valid ? `${formatMoney(amount)} ödeme al` : 'Ödeme al'}
+        pending={save.isPending}
+        onCancel={onClose}
+      />
+    </form>
+  )
+}
+
+/** Yanlış girilen ödeme için. Ödeme silinmez, borç geri gelir ve özet toplamından çıkar. */
+export function CancelPaymentForm({
+  account,
+  payment,
+  onClose,
+}: Props & { payment: AccountTransaction }) {
+  const [note, setNote] = useState('')
+  const [showErrors, setShowErrors] = useState(false)
+  const save = useAddTransaction(
+    account.customerId,
+    `payments/${payment.id}/cancellation`,
+    onClose
+  )
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    setShowErrors(true)
+    if (note.trim()) save.mutate({ note })
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className='space-y-4 pt-3'>
+      <p>
+        {formatMoney(-payment.amount)} müşterinin borcuna geri eklenecek ve
+        alınan ödemelerden çıkacak. Bu işlem geri alınamaz.
+      </p>
+      <TextField
+        label='İptal nedeni'
+        placeholder='Örnek: yanlış müşteriye yazıldı'
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        maxLength={500}
+        autoFocus
+        error={showErrors && !note.trim() && 'İptalin nedenini yaz.'}
+      />
+      {save.error && <ErrorMessage>{save.error.message}</ErrorMessage>}
+      <FormActions
+        submitLabel='Ödemeyi iptal et'
         pending={save.isPending}
         onCancel={onClose}
       />
