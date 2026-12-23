@@ -39,9 +39,9 @@ function PartsPage() {
     { value: 'active', label: 'Kullanımda' },
     { value: 'low', label: 'Azalanlar' },
   ]
-  // Kapalı parçayı yalnızca patron yeniden açabilir.
+  // Kaldırılan parçayı yalnızca patron geri getirebilir.
   if (me.role === 'owner')
-    filters.push({ value: 'all', label: 'Kapalılar dahil' })
+    filters.push({ value: 'all', label: 'Kaldırılanlar dahil' })
 
   return (
     <div className='space-y-6'>
@@ -109,7 +109,11 @@ function PartRow({ part }: { part: Part }) {
       <span className='min-w-0'>
         <span className='block font-medium break-words'>{part.name}</span>
         <span className='block text-sm text-muted-foreground tabular-nums'>
-          {[part.code, formatMoney(part.salePrice), !part.isActive && 'Kapalı']
+          {[
+            part.code,
+            formatMoney(part.salePrice),
+            !part.isActive && 'Kaldırıldı',
+          ]
             .filter(Boolean)
             .join(', ')}
         </span>

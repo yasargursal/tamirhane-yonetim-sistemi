@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { formatNumber, parseNumber } from '@/lib/format'
 import { type Part } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
-import { ChoiceField, FormActions, TextField } from '@/components/field'
+import { FormActions, TextField } from '@/components/field'
 import { useChangePart } from './use-change-part'
 
 const maxPrice = 9_999_999
@@ -24,7 +24,6 @@ export function PartForm({
   const [price, setPrice] = useState(part ? formatNumber(part.salePrice) : '')
   const [minimum, setMinimum] = useState(formatNumber(part?.minQuantity ?? 0))
   const [initial, setInitial] = useState('0')
-  const [isActive, setIsActive] = useState(part?.isActive ?? true)
   const [showErrors, setShowErrors] = useState(false)
   const save = useChangePart(part?.id ?? null, onDone)
 
@@ -58,7 +57,7 @@ export function PartForm({
     }
     save.mutate(
       part
-        ? { method: 'PUT', body: { ...common, isActive } }
+        ? { method: 'PUT', body: { ...common, isActive: part.isActive } }
         : { method: 'POST', body: { ...common, initialQuantity } }
     )
   }
@@ -121,17 +120,6 @@ export function PartForm({
           />
         )}
       </div>
-      {part && (
-        <ChoiceField
-          label='Yeni işlere eklenebilsin mi?'
-          choices={[
-            { value: 'yes', label: 'Evet' },
-            { value: 'no', label: 'Hayır, kapat' },
-          ]}
-          value={isActive ? 'yes' : 'no'}
-          onChange={(value) => setIsActive(value === 'yes')}
-        />
-      )}
       {save.error && <ErrorMessage>{save.error.message}</ErrorMessage>}
       <FormActions
         submitLabel={part ? 'Kaydet' : 'Parçayı ekle'}

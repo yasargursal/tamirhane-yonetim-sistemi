@@ -13,9 +13,11 @@ import { meQuery, partQuery, stockMovementsQuery } from '@/lib/queries'
 import { type Part, type StockMovement } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LoadError } from '@/components/error-message'
+import { ConfirmAction } from '@/components/confirm-action'
+import { ErrorMessage, LoadError } from '@/components/error-message'
 import { PartForm } from '@/features/parts/part-form'
 import { CorrectionForm, PurchaseForm } from '@/features/parts/stock-forms'
+import { useChangePart } from '@/features/parts/use-change-part'
 
 export const Route = createFileRoute('/_authenticated/parts/$id')({
   component: PartPage,
@@ -60,7 +62,7 @@ function PartDetail({ part }: { part: Part }) {
         <h1 className='text-xl font-semibold break-words'>{part.name}</h1>
         {part.code && <p className='text-muted-foreground'>{part.code}</p>}
         {!part.isActive && (
-          <p className='font-medium'>Kapalı, yeni işlere eklenemez.</p>
+          <p className='font-medium'>Kaldırıldı, yeni işlere eklenemez.</p>
         )}
       </header>
       <dl className='rounded-lg border bg-card p-4'>
@@ -85,13 +87,15 @@ function PartDetail({ part }: { part: Part }) {
       )}
       {form === null && me.role !== 'mechanic' && (
         <div className='flex flex-wrap gap-3'>
-          <Button
-            className='h-12 grow text-base sm:grow-0'
-            onClick={() => setForm('purchase')}
-          >
-            <Plus />
-            Stok girişi
-          </Button>
+          {part.isActive && (
+            <Button
+              className='h-12 grow text-base sm:grow-0'
+              onClick={() => setForm('purchase')}
+            >
+              <Plus />
+              Stok girişi
+            </Button>
+          )}
           {me.role === 'owner' && (
             <>
               <Button
@@ -114,7 +118,45 @@ function PartDetail({ part }: { part: Part }) {
         </div>
       )}
       {me.role !== 'mechanic' && <Movements part={part} />}
+      {me.role === 'owner' && form === null && (
+        <ToggleActive key={String(part.isActive)} part={part} />
+      )}
     </>
+  )
+}
+
+/** Parça silinmez, kullanımdan kaldırılır: eski iş emirleri ve stok hareketleri ona bağlı. */
+function ToggleActive({ part }: { part: Part }) {
+  const change = useChangePart(part.id)
+  const save = () =>
+    change.mutate({
+      method: 'PUT',
+      body: { ...part, isActive: !part.isActive },
+    })
+
+  if (part.isActive)
+    return (
+      <ConfirmAction
+        label='Parçayı kaldır'
+        question='Parça kaldırılsın mı? Listeden kalkar ve yeni işlere eklenemez. Eski iş emirlerinde görünmeye devam eder. İstediğinde geri getirebilirsin.'
+        confirmLabel='Evet, kaldır'
+        pending={change.isPending}
+        error={change.error}
+        onConfirm={save}
+      />
+    )
+
+  return (
+    <div className='space-y-3'>
+      <Button
+        className='h-12 text-base'
+        disabled={change.isPending}
+        onClick={save}
+      >
+        Parçayı geri getir
+      </Button>
+      {change.error && <ErrorMessage>{change.error.message}</ErrorMessage>}
+    </div>
   )
 }
 

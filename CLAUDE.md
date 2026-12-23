@@ -148,6 +148,7 @@ Kısıtlar ve indeksler:
 
 **Stok**
 - Parça iş emrine eklenince stok düşer, satır kaldırılınca veya iş emri iptal edilince geri gelir.
+- Parça silinmez. Patron "Parçayı kaldır" düğmesiyle `is_active` alanını kapatır ve istediğinde geri getirir.
 - `quantity_on_hand` yalnızca bir `stock_movements` kaydıyla aynı transaction içinde değişir. Hareketler silinmez, hatalar ters kayıtla düzeltilir.
 - İki kişi son parçayı aynı anda kullanabilir. Önce okuyup sonra yazmak yerine tek sorgu kullan:
 

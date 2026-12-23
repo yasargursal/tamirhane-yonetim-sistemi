@@ -8,6 +8,7 @@ import { meQuery, workOrderQuery } from '@/lib/queries'
 import { type WorkOrder, type WorkOrderStatus } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ConfirmAction } from '@/components/confirm-action'
 import { ErrorMessage, LoadError } from '@/components/error-message'
 import { ChoiceField } from '@/components/field'
 import { Plate } from '@/components/plate'
@@ -241,50 +242,21 @@ function Items({ order, open }: { order: WorkOrder; open: boolean }) {
 }
 
 function CancelOrder({ id }: { id: string }) {
-  const [asking, setAsking] = useState(false)
   const cancel = useChangeOrder(id)
-
-  if (!asking)
-    return (
-      <Button
-        variant='ghost'
-        className='-ml-3 h-11 text-destructive hover:text-destructive'
-        onClick={() => setAsking(true)}
-      >
-        İş emrini iptal et
-      </Button>
-    )
-
   return (
-    <div className='space-y-3 rounded-lg border border-destructive p-4'>
-      <p>
-        İş emri iptal edilsin mi? Eklenen parçalar stoğa döner. İptal edilen iş
-        emri yeniden açılamaz.
-      </p>
-      {cancel.error && <ErrorMessage>{cancel.error.message}</ErrorMessage>}
-      <div className='flex flex-wrap gap-3'>
-        <Button
-          variant='destructive'
-          className='h-11'
-          disabled={cancel.isPending}
-          onClick={() =>
-            cancel.mutate({
-              path: '/status',
-              method: 'PUT',
-              body: { status: 'cancelled' },
-            })
-          }
-        >
-          Evet, iptal et
-        </Button>
-        <Button
-          variant='outline'
-          className='h-11 bg-card'
-          onClick={() => setAsking(false)}
-        >
-          Vazgeç
-        </Button>
-      </div>
-    </div>
+    <ConfirmAction
+      label='İş emrini iptal et'
+      question='İş emri iptal edilsin mi? Eklenen parçalar stoğa döner. İptal edilen iş emri yeniden açılamaz.'
+      confirmLabel='Evet, iptal et'
+      pending={cancel.isPending}
+      error={cancel.error}
+      onConfirm={() =>
+        cancel.mutate({
+          path: '/status',
+          method: 'PUT',
+          body: { status: 'cancelled' },
+        })
+      }
+    />
   )
 }
