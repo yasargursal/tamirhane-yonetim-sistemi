@@ -14,6 +14,7 @@ public class ApiFixture : IAsyncLifetime
     public const string Password = "test-sifresi";
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
 
+    public string ConnectionString => _postgres.GetConnectionString();
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
 
     public async Task InitializeAsync()

@@ -199,6 +199,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 - Yetkisi belirtilmeyen her endpoint giriş ister. Herkese açık olanlar `AllowAnonymous` ile işaretlenir.
 - Oturum 12 saat sürer. Kullanıcı kapatılınca, rolü veya şifresi değişince açık oturumu hemen düşer.
 - Kullanıcı adı tüm sistemde tektir ve küçük harflidir (`a-z 0-9 . _ -`). Kullanıcı silinmez, `is_active` ile kapatılır.
+- Demo sürümü (`Demo:Enabled`) yalnızca herkese açık deneme adresinde açılır: kullanıcılar değiştirilemez, veri her gün Türkiye saatiyle gece yarısından sonra silinip yeniden yüklenir, giriş ekranı şifresiz giriş sunar. Veritabanında demo olmayan bir dükkan varsa hiçbir şey silinmez.
 - Patron kendi rolünü değiştiremez ve kendi hesabını kapatamaz.
 
 ## Yol haritası
@@ -212,7 +213,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 4. **Stok ve veresiye.**
    *Bitti sayılır:* son parçayı aynı anda isteyen iki istekten yalnızca biri başarılı oluyor ve bunu test kanıtlıyor.
 5. **Arayüz:** giriş, plaka arama, iş emri, stok ve borç ekranları. Telefonda denenir.
-6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` ver, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır; sunucu seçilince gerçek IP'nin geldiğini orada da dene. Çerez anahtarları veritabanında durur. Demo şifresi herkese açık olacağı için ziyaretçilerin veriyi ve şifreleri bozmasına karşı önlem al. **Bu noktada CV'ye yazılabilir.**
+6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` ver, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır; sunucu seçilince gerçek IP'nin geldiğini orada da dene. Çerez anahtarları veritabanında durur. Demo adresinde `Demo__Enabled=true` ver. **Bu noktada CV'ye yazılabilir.**
 7. **Sonrası:** işlem kaydı, sesle iş emri, plaka okuma ve ustalardan gelen istekler.
 
 ## Açık sorular

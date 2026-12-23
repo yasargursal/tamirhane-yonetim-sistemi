@@ -329,6 +329,6 @@ public class WorkOrderFlowTests(ApiFixture api)
             .Where(route => !route.StartsWith("/docs/")) // belge sayfası ve onun dosyaları
             .Order();
 
-        Assert.Equal(["/api/auth/login", "/health", "/openapi/{documentName}.json"], publicRoutes);
+        Assert.Equal(["/api/auth/login", "/api/demo", "/health", "/openapi/{documentName}.json"], publicRoutes);
     }
 }

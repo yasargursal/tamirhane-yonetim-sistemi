@@ -78,7 +78,7 @@ API belgeleri: http://localhost:5154/docs
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Uygulama http://localhost:8080 adresinde açılır. Safari, http adresinde oturum çerezini kabul etmeyebilir; Chrome veya Firefox kullan. Arayüz ve API tek pakettedir. Tabloları ayrı bir `migrate` adımı günceller, o bitmeden uygulama açılmaz. Veritabanı geliştirme veritabanından ayrıdır. Kapatmak için:
+Uygulama http://localhost:8080 adresinde açılır. Safari, http adresinde oturum çerezini kabul etmeyebilir; Chrome veya Firefox kullan. Arayüz ve API tek pakettedir. Tabloları ayrı bir `migrate` adımı günceller, o bitmeden uygulama açılmaz. Veritabanı geliştirme veritabanından ayrıdır. Paket demo sürümü olarak açılır: veriler her gün başa döner ve kullanıcılar değiştirilemez. Kapatmak için:
 
 ```bash
 docker compose -f docker-compose.prod.yml down

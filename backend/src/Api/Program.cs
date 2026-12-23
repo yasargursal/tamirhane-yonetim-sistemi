@@ -5,6 +5,7 @@ using Api.Auth;
 using Api.Common;
 using Api.Customers;
 using Api.Data;
+using Api.Demo;
 using Api.Parts;
 using Api.Users;
 using Api.Vehicles;
@@ -28,6 +29,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddValidation(); // istek kayıtlarındaki [Required] gibi kuralları uygular
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(
     new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false)));
+
+builder.AddDemoMode();
 
 var app = builder.Build();
 
@@ -62,6 +65,7 @@ app.UseAuthorization(); // buna yetkin var mı?
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAuthEndpoints();
+app.MapDemoEndpoints();
 app.MapUserEndpoints();
 app.MapCustomerEndpoints();
 app.MapVehicleEndpoints();

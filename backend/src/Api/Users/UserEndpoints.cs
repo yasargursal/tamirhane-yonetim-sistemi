@@ -3,6 +3,7 @@ using Api.Auth;
 using Api.Common;
 using Api.Data;
 using Api.Data.Entities;
+using Api.Demo;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,7 +28,8 @@ public static class UserEndpoints
 {
     public static void MapUserEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/users").WithTags("Kullanıcı").RequireAuthorization(AuthSetup.OwnerOnly);
+        var group = app.MapGroup("/api/users").WithTags("Kullanıcı").RequireAuthorization(AuthSetup.OwnerOnly)
+            .AddEndpointFilter(DemoMode.BlockChanges);
         group.MapGet("/", ListAsync);
         group.MapPost("/", CreateAsync);
         group.MapPatch("/{id:guid}", UpdateAsync);

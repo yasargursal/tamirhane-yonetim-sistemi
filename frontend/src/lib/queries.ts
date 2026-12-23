@@ -27,6 +27,13 @@ export const meQuery = queryOptions({
   staleTime: 5 * 60 * 1000,
 })
 
+/** Şifre yalnızca herkese açık demo sürümünde doludur. */
+export const demoQuery = queryOptions({
+  queryKey: ['demo'],
+  queryFn: () => api<{ password: string | null }>('/demo'),
+  staleTime: Infinity,
+})
+
 export const openOrdersQuery = queryOptions({
   queryKey: ['work-orders', 'open'],
   queryFn: () =>

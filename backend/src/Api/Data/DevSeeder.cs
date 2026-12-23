@@ -4,9 +4,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Data;
 
-/// <summary>Geliştirme ortamı için uydurma veri. Tüm kişi, telefon ve plakalar hayalidir.</summary>
+/// <summary>Geliştirme ortamı ve demo sürümü için uydurma veri. Tüm kişi, telefon ve plakalar hayalidir.</summary>
 public static class DevSeeder
 {
+    /// <summary>Demo sürümü yalnızca bu dükkanların verisini silebilir.</summary>
+    public static readonly string[] ShopNames = ["Örnek Oto Tamir", "Deneme Oto Servis"];
+
     public static async Task SeedAsync(AppDbContext db, string demoPassword)
     {
         // Oturum olmadığı için filtre kapatılmazsa hep boş görünür ve veri her açılışta yeniden eklenirdi.
@@ -21,7 +24,7 @@ public static class DevSeeder
 
     private static void SeedMainShop(AppDbContext db, string password)
     {
-        var shop = new Shop { Name = "Örnek Oto Tamir", Phone = "0500 000 00 00", NextWorkOrderNo = 3 };
+        var shop = new Shop { Name = ShopNames[0], Phone = "0500 000 00 00", NextWorkOrderNo = 3 };
         db.Add(shop);
 
         var owner = NewUser(shop, "Demo Patron", "patron", UserRole.Owner, password);
@@ -82,7 +85,7 @@ public static class DevSeeder
     /// <summary>Dükkanların birbirinin verisini göremediğini denemek için ikinci dükkan.</summary>
     private static void SeedSecondShop(AppDbContext db, string password)
     {
-        var shop = new Shop { Name = "Deneme Oto Servis" };
+        var shop = new Shop { Name = ShopNames[1] };
         var customer = new Customer { ShopId = shop.Id, FullName = "Mehmet Hayali", Phone = "0500 000 00 03" };
         db.AddRange(shop, customer,
             NewUser(shop, "Diğer Patron", "patron2", UserRole.Owner, password),

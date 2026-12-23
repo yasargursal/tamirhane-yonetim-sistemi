@@ -7,6 +7,7 @@ x-app: &app
   environment:
     ConnectionStrings__Default: Host=db;Database=tamirhane;Username=tamirhane;Password=${POSTGRES_PASSWORD:?.env dosyasinda POSTGRES_PASSWORD tanimla}
     Seed__DemoPassword: ${DEMO_PASSWORD:?.env dosyasinda DEMO_PASSWORD tanimla}
+    Demo__Enabled: "true" # veriler her gün başa döner, gerçek dükkanda asla açılmaz
 
 services:
   db:
