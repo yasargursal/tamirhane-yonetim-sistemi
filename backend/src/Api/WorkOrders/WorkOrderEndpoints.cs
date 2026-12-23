@@ -17,6 +17,7 @@ public record CreateWorkOrderRequest(
 
 public record UpdateWorkOrderRequest(
     [Required, MaxLength(1000)] string Complaint,
+    [MaxLength(1000)] string? Diagnosis,
     [Range(0, 9_999_999)] int? OdometerKm,
     Guid? AssignedUserId);
 
@@ -32,6 +33,8 @@ public record AddPartRequest([Required] Guid? PartId, [Range(0.001, 9_999), Deci
 /// <summary>Ödeme boşsa tutarın tamamı veresiye kalır.</summary>
 public record DeliverRequest(PaymentRequest? Payment);
 
+public record StatusChangeResponse(Guid Id, WorkOrderStatus NewStatus, string UserName, DateTimeOffset CreatedAt);
+
 public record AssigneeResponse(Guid Id, string FullName, UserRole Role);
 
 public static class WorkOrderEndpoints
@@ -44,6 +47,7 @@ public static class WorkOrderEndpoints
         group.MapGet("/", ListAsync);
         group.MapGet("/assignees", ListAssigneesAsync);
         group.MapGet("/{id:guid}", GetAsync);
+        group.MapGet("/{id:guid}/status-changes", ListStatusChangesAsync);
         group.MapPost("/", CreateAsync);
         group.MapPut("/{id:guid}", UpdateAsync);
         group.MapPut("/{id:guid}/status", ChangeStatusAsync);
@@ -88,6 +92,19 @@ public static class WorkOrderEndpoints
     private static async Task<IResult> GetAsync(Guid id, AppDbContext db) =>
         await ReadAsync(id, db) is { } workOrder ? Results.Ok(workOrder) : WorkOrderNotFound();
 
+    /// <summary>En son değişiklik başta.</summary>
+    private static async Task<IResult> ListStatusChangesAsync(Guid id, AppDbContext db)
+    {
+        if (!await db.WorkOrders.AnyAsync(w => w.Id == id)) return WorkOrderNotFound();
+
+        return Results.Ok(await db.WorkOrderStatusChanges
+            .Where(c => c.WorkOrderId == id)
+            .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
+            .Select(c => new StatusChangeResponse(
+                c.Id, c.NewStatus, db.Users.Single(u => u.Id == c.UserId).FullName, c.CreatedAt))
+            .ToListAsync());
+    }
+
     private static async Task<IResult> CreateAsync(CreateWorkOrderRequest request, AppDbContext db, CurrentUser currentUser)
     {
         var shopId = currentUser.ShopId!.Value;
@@ -117,6 +134,7 @@ public static class WorkOrderEndpoints
             OdometerKm = request.OdometerKm,
         };
         db.Add(workOrder);
+        db.Add(NewStatusChange(workOrder, null, currentUser));
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
@@ -131,6 +149,7 @@ public static class WorkOrderEndpoints
                 return UserNotAssignable();
 
             workOrder.Complaint = request.Complaint.Trim();
+            workOrder.Diagnosis = string.IsNullOrWhiteSpace(request.Diagnosis) ? null : request.Diagnosis.Trim();
             workOrder.OdometerKm = request.OdometerKm;
             workOrder.AssignedUserId = request.AssignedUserId;
             return null;
@@ -265,13 +284,27 @@ public static class WorkOrderEndpoints
         if (workOrder.Status is WorkOrderStatus.Delivered or WorkOrderStatus.Cancelled)
             return Problems.Conflict("Teslim veya iptal edilmiş iş emri değiştirilemez.");
 
+        var oldStatus = workOrder.Status;
+
         // Hata dönerse commit edilmez, transaction kapanırken geri alınır.
         if (await change(workOrder) is { } error) return error;
+
+        // Durum hangi işlemle değişirse değişsin (teslim ve iptal dahil) geçmişe buradan yazılır.
+        if (workOrder.Status != oldStatus) db.Add(NewStatusChange(workOrder, oldStatus, currentUser));
 
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return Results.Ok(await ReadAsync(id, db));
     }
+
+    private static WorkOrderStatusChange NewStatusChange(WorkOrder workOrder, WorkOrderStatus? oldStatus, CurrentUser currentUser) => new()
+    {
+        ShopId = workOrder.ShopId,
+        WorkOrderId = workOrder.Id,
+        OldStatus = oldStatus,
+        NewStatus = workOrder.Status,
+        UserId = currentUser.Id!.Value,
+    };
 
     private static Task<WorkOrderResponse?> ReadAsync(Guid id, AppDbContext db) =>
         db.WorkOrders.Where(w => w.Id == id).SelectResponse(db).SingleOrDefaultAsync();

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ArrowLeft, Pencil, Plus, X } from 'lucide-react'
+import { ArrowLeft, Pencil, Plus, Stethoscope, X } from 'lucide-react'
 import { ApiError } from '@/lib/api'
 import { formatDate, formatMoney, formatNumber } from '@/lib/format'
 import { meQuery, workOrderQuery } from '@/lib/queries'
@@ -17,6 +17,7 @@ import { Plate } from '@/components/plate'
 import { StatusBadge } from '@/components/status-badge'
 import { DeliveryForm } from '@/features/work-orders/delivery-form'
 import { LaborForm, PartForm } from '@/features/work-orders/item-forms'
+import { StatusHistory } from '@/features/work-orders/status-history'
 import { useChangeOrder } from '@/features/work-orders/use-change-order'
 import { WorkOrderForm } from '@/features/work-orders/work-order-form'
 
@@ -93,23 +94,29 @@ function OrderDetail({ order }: { order: WorkOrder }) {
           </div>
         )}
       </div>
+      <StatusHistory orderId={order.id} />
     </>
   )
 }
 
 function OrderHeader({ order, open }: { order: WorkOrder; open: boolean }) {
-  const [editing, setEditing] = useState(false)
-  const update = useChangeOrder(order.id, () => setEditing(false))
+  const [editing, setEditing] = useState<'info' | 'diagnosis' | null>(null)
+  const update = useChangeOrder(order.id, () => setEditing(null))
+  const edit = (part: 'info' | 'diagnosis') => {
+    update.reset()
+    setEditing(part)
+  }
 
   if (editing && open)
     return (
       <WorkOrderForm
         initial={order}
+        focusDiagnosis={editing === 'diagnosis'}
         submitLabel='Kaydet'
         pending={update.isPending}
         error={update.error}
         onSubmit={(body) => update.mutate({ method: 'PUT', body })}
-        onCancel={() => setEditing(false)}
+        onCancel={() => setEditing(null)}
       />
     )
 
@@ -145,17 +152,32 @@ function OrderHeader({ order, open }: { order: WorkOrder; open: boolean }) {
           <Button
             variant='outline'
             className='h-11 bg-card'
-            onClick={() => {
-              update.reset()
-              setEditing(true)
-            }}
+            onClick={() => edit('info')}
           >
             <Pencil />
             Düzelt
           </Button>
         )}
       </div>
-      {order.customerPhone && <PhoneButton phone={order.customerPhone} />}
+      {order.diagnosis && (
+        <div className='rounded-xl border bg-card p-4 shadow-xs'>
+          <h2 className='text-sm text-muted-foreground'>Arıza tespiti</h2>
+          <p className='break-words whitespace-pre-line'>{order.diagnosis}</p>
+        </div>
+      )}
+      <div className='flex flex-wrap gap-3'>
+        {order.customerPhone && <PhoneButton phone={order.customerPhone} />}
+        {open && !order.diagnosis && (
+          <Button
+            variant='outline'
+            className='h-11 bg-card text-base'
+            onClick={() => edit('diagnosis')}
+          >
+            <Stethoscope />
+            Arıza tespiti yaz
+          </Button>
+        )}
+      </div>
     </header>
   )
 }

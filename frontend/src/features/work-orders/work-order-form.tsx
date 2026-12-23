@@ -13,6 +13,7 @@ import {
 
 export type WorkOrderValues = {
   complaint: string
+  diagnosis: string | null
   odometerKm: number | null
   assignedUserId: string | null
 }
@@ -20,6 +21,7 @@ export type WorkOrderValues = {
 /** Hem yeni iş emri açarken hem de bilgileri düzeltirken kullanılır. */
 export function WorkOrderForm({
   initial,
+  focusDiagnosis = false,
   submitLabel,
   pending,
   error,
@@ -27,6 +29,7 @@ export function WorkOrderForm({
   onCancel,
 }: {
   initial?: WorkOrder
+  focusDiagnosis?: boolean
   submitLabel: string
   pending: boolean
   error: Error | null
@@ -34,6 +37,7 @@ export function WorkOrderForm({
   onCancel: () => void
 }) {
   const [complaint, setComplaint] = useState(initial?.complaint ?? '')
+  const [diagnosis, setDiagnosis] = useState(initial?.diagnosis ?? '')
   const [odometer, setOdometer] = useState(
     initial?.odometerKm?.toString() ?? ''
   )
@@ -55,7 +59,12 @@ export function WorkOrderForm({
     event.preventDefault()
     setShowErrors(true)
     if (!complaint.trim() || odometerInvalid) return
-    onSubmit({ complaint, odometerKm, assignedUserId: assignedUserId || null })
+    onSubmit({
+      complaint,
+      diagnosis: diagnosis.trim() || null,
+      odometerKm,
+      assignedUserId: assignedUserId || null,
+    })
   }
 
   return (
@@ -69,10 +78,21 @@ export function WorkOrderForm({
         value={complaint}
         onChange={(e) => setComplaint(e.target.value)}
         maxLength={1000}
-        autoFocus
+        autoFocus={!focusDiagnosis}
       />
       {showErrors && !complaint.trim() && (
         <ErrorMessage>Yapılacak işi yaz.</ErrorMessage>
+      )}
+      {/* Araç daha yeni gelirken tespit olmaz, bu yüzden yalnızca düzeltirken sorulur. */}
+      {initial && (
+        <TextAreaField
+          label='Arıza tespiti (isteğe bağlı)'
+          placeholder='Örnek: ön balata bitmiş, disk çizik'
+          value={diagnosis}
+          onChange={(e) => setDiagnosis(e.target.value)}
+          maxLength={1000}
+          autoFocus={focusDiagnosis}
+        />
       )}
       <div className='grid gap-5 sm:grid-cols-2'>
         <TextField

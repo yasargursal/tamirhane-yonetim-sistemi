@@ -12,6 +12,9 @@ public class WorkOrder : ShopEntity
     public Guid? AssignedUserId { get; set; }
     public WorkOrderStatus Status { get; set; }
     public required string Complaint { get; set; }
+
+    /// <summary>Ustanın bulduğu arıza. Şikayet müşterinin sözüdür, bu ustanınki.</summary>
+    public string? Diagnosis { get; set; }
     public int? OdometerKm { get; set; }
     public DateTimeOffset? DeliveredAt { get; set; }
 }

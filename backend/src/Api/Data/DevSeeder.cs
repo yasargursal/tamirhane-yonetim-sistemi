@@ -59,6 +59,11 @@ public static class DevSeeder
         db.AddRange(delivered, oilItem, filterItem, Labor(delivered, "Bakım işçiliği", 750));
         db.AddRange(Usage(oilItem, mechanic), Usage(filterItem, mechanic));
         db.AddRange(
+            StatusChange(delivered, null, WorkOrderStatus.Waiting, cashier),
+            StatusChange(delivered, WorkOrderStatus.Waiting, WorkOrderStatus.InProgress, mechanic),
+            StatusChange(delivered, WorkOrderStatus.InProgress, WorkOrderStatus.Ready, mechanic),
+            StatusChange(delivered, WorkOrderStatus.Ready, WorkOrderStatus.Delivered, cashier));
+        db.AddRange(
             new AccountTransaction { ShopId = shop.Id, CustomerId = ali.Id, WorkOrderId = delivered.Id, UserId = cashier.Id, Type = AccountTransactionType.Charge, Amount = 2900 },
             new AccountTransaction { ShopId = shop.Id, CustomerId = ali.Id, WorkOrderId = delivered.Id, UserId = cashier.Id, Type = AccountTransactionType.Payment, Amount = -2000, PaymentMethod = PaymentMethod.Cash });
 
@@ -68,6 +73,9 @@ public static class DevSeeder
             Status = WorkOrderStatus.InProgress, Complaint = "Frenden ses geliyor", OdometerKm = 64_500,
         };
         db.AddRange(inProgress, Labor(inProgress, "Fren kontrolü", 500));
+        db.AddRange(
+            StatusChange(inProgress, null, WorkOrderStatus.Waiting, cashier),
+            StatusChange(inProgress, WorkOrderStatus.Waiting, WorkOrderStatus.InProgress, mechanic));
     }
 
     /// <summary>Dükkanların birbirinin verisini göremediğini denemek için ikinci dükkan.</summary>
@@ -104,6 +112,11 @@ public static class DevSeeder
     {
         ShopId = order.ShopId, WorkOrderId = order.Id, Type = WorkOrderItemType.Labor,
         Description = description, Quantity = 1, UnitPrice = price,
+    };
+
+    private static WorkOrderStatusChange StatusChange(WorkOrder order, WorkOrderStatus? from, WorkOrderStatus to, User user) => new()
+    {
+        ShopId = order.ShopId, WorkOrderId = order.Id, OldStatus = from, NewStatus = to, UserId = user.Id,
     };
 
     private static StockMovement Usage(WorkOrderItem item, User user) => new()

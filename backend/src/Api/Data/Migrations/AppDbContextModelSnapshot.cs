@@ -457,6 +457,10 @@ namespace Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("delivered_at");
 
+                    b.Property<string>("Diagnosis")
+                        .HasColumnType("text")
+                        .HasColumnName("diagnosis");
+
                     b.Property<int>("Number")
                         .HasColumnType("integer")
                         .HasColumnName("number");
@@ -575,6 +579,59 @@ namespace Api.Data.Migrations
                             t.HasCheckConstraint("ck_work_order_items_type_part_id", "(type = 'part' and part_id is not null) or (type = 'labor' and part_id is null)");
 
                             t.HasCheckConstraint("ck_work_order_items_unit_price", "unit_price >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.WorkOrderStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("OldStatus")
+                        .HasColumnType("text")
+                        .HasColumnName("old_status");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_order_status_changes");
+
+                    b.HasAlternateKey("ShopId", "Id")
+                        .HasName("ak_work_order_status_changes_shop_id_id");
+
+                    b.HasIndex("ShopId", "UserId")
+                        .HasDatabaseName("ix_work_order_status_changes_shop_id_user_id");
+
+                    b.HasIndex("ShopId", "WorkOrderId")
+                        .HasDatabaseName("ix_work_order_status_changes_shop_id_work_order_id");
+
+                    b.ToTable("work_order_status_changes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_work_order_status_changes_new_status", "new_status in ('waiting', 'in_progress', 'ready', 'delivered', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_work_order_status_changes_old_status", "old_status in ('waiting', 'in_progress', 'ready', 'delivered', 'cancelled')");
                         });
                 });
 
@@ -748,6 +805,32 @@ namespace Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_work_order_items_work_orders_shop_id_work_order_id");
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.WorkOrderStatusChange", b =>
+                {
+                    b.HasOne("Api.Data.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_order_status_changes_shops_shop_id");
+
+                    b.HasOne("Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "UserId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_order_status_changes_users_shop_id_user_id");
+
+                    b.HasOne("Api.Data.Entities.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "WorkOrderId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_order_status_changes_work_orders_shop_id_work_order_id");
                 });
 #pragma warning restore 612, 618
         }

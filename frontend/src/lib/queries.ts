@@ -7,6 +7,7 @@ import {
   type Debtor,
   type Me,
   type Part,
+  type StatusChange,
   type StockMovement,
   type User,
   type VehicleHistory,
@@ -39,6 +40,15 @@ export const workOrderQuery = (id: string) =>
   queryOptions({
     queryKey: ['work-orders', id],
     queryFn: () => api<WorkOrder>(`/work-orders/${encodeURIComponent(id)}`),
+  })
+
+export const statusHistoryQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['work-orders', id, 'status-changes'],
+    queryFn: () =>
+      api<StatusChange[]>(
+        `/work-orders/${encodeURIComponent(id)}/status-changes`
+      ),
   })
 
 export const assigneesQuery = queryOptions({

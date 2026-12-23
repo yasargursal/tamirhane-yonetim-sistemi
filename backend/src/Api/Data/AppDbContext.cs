@@ -19,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
     public DbSet<WorkOrderItem> WorkOrderItems => Set<WorkOrderItem>();
+    public DbSet<WorkOrderStatusChange> WorkOrderStatusChanges => Set<WorkOrderStatusChange>();
     public DbSet<Part> Parts => Set<Part>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<AccountTransaction> AccountTransactions => Set<AccountTransaction>();
@@ -109,6 +110,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
                 // Türü de sınırlar: 'part' ve 'labor' dışındaki değerler iki koşula da uymaz.
                 t.HasCheckConstraint("ck_work_order_items_type_part_id",
                     "(type = 'part' and part_id is not null) or (type = 'labor' and part_id is null)");
+            });
+        });
+
+        model.Entity<WorkOrderStatusChange>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<WorkOrderStatusChange, WorkOrder>(e, x => new { x.ShopId, x.WorkOrderId });
+            BelongsTo<WorkOrderStatusChange, User>(e, x => new { x.ShopId, x.UserId });
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_work_order_status_changes_old_status", EnumCheck<WorkOrderStatus>("old_status"));
+                t.HasCheckConstraint("ck_work_order_status_changes_new_status", EnumCheck<WorkOrderStatus>("new_status"));
             });
         });
 

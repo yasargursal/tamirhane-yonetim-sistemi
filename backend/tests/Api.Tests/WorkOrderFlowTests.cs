@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -102,6 +103,43 @@ public class WorkOrderFlowTests(ApiFixture api)
 
         var numbers = orders.Select(o => o.GetProperty("number").GetInt32()).Order().ToArray();
         Assert.Equal(Enumerable.Range(numbers[0], 20), numbers);
+    }
+
+    [Fact]
+    public async Task Status_history_shows_who_changed_what()
+    {
+        var mechanic = await api.LoginAsync("usta");
+        var cashier = await api.LoginAsync("kasiyer");
+        var (url, _) = await CreateWorkOrderAsync(mechanic);
+
+        await SendAsync(mechanic, HttpMethod.Put, $"{url}/status", new { status = "in_progress" });
+        await SendAsync(mechanic, HttpMethod.Put, $"{url}/status", new { status = "in_progress" }); // değişmedi, yazılmaz
+        await SendAsync(cashier, HttpMethod.Post, $"{url}/delivery", new { }, HttpStatusCode.Conflict); // hazır değil, yazılmaz
+        await SendAsync(mechanic, HttpMethod.Put, $"{url}/status", new { status = "ready" });
+        await SendAsync(cashier, HttpMethod.Post, $"{url}/delivery", new { });
+
+        var changes = (await GetAsync(mechanic, $"{url}/status-changes")).EnumerateArray()
+            .Select(c => (c.GetProperty("newStatus").GetString(), c.GetProperty("userName").GetString()));
+        Assert.Equal(
+            [("delivered", "Demo Kasiyer"), ("ready", "Demo Usta"), ("in_progress", "Demo Usta"), ("waiting", "Demo Usta")],
+            changes);
+
+        var other = await api.LoginAsync("patron2");
+        await SendAsync(other, HttpMethod.Get, $"{url}/status-changes", null, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Diagnosis_is_kept_apart_from_the_complaint()
+    {
+        var client = await api.LoginAsync("usta");
+        var (url, _) = await CreateWorkOrderAsync(client);
+
+        var saved = await SendAsync(client, HttpMethod.Put, url, new { complaint = "Ses geliyor", diagnosis = " Ön balata bitmiş " });
+        Assert.Equal("Ses geliyor", saved.GetProperty("complaint").GetString());
+        Assert.Equal("Ön balata bitmiş", saved.GetProperty("diagnosis").GetString());
+
+        saved = await SendAsync(client, HttpMethod.Put, url, new { complaint = "Ses geliyor", diagnosis = "  " });
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("diagnosis").ValueKind);
     }
 
     [Fact]

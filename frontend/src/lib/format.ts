@@ -31,6 +31,13 @@ const date = new Intl.DateTimeFormat('tr-TR', {
   dateStyle: 'long',
   timeZone: 'Europe/Istanbul',
 })
+const dateTime = new Intl.DateTimeFormat('tr-TR', {
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Europe/Istanbul',
+})
 
 /**
  * Türkçe yazılmış sayıyı okur: "1.250,50" → 1250.5, "4,5" ve "4.5" → 4.5, "1.250" → 1250.
@@ -52,3 +59,5 @@ export const formatChange = (value: number) => signedNumber.format(value)
 /** Hesap hareketi için: +₺900,00, -₺200,00 */
 export const formatMoneyChange = (value: number) => signedMoney.format(value)
 export const formatDate = (iso: string) => date.format(new Date(iso))
+/** Yakın zamandaki olaylar için: 23 Aralık 14:05 */
+export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))

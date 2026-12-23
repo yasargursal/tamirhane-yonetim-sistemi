@@ -26,6 +26,7 @@ export type WorkOrder = WorkOrderSummary & {
   vehicleId: string
   customerId: string
   customerPhone: string | null
+  diagnosis: string | null
   assignedUserId: string | null
   assignedUserName: string | null
   odometerKm: number | null
@@ -39,6 +40,13 @@ export type WorkOrder = WorkOrderSummary & {
     total: number
   }[]
   total: number
+}
+
+export type StatusChange = {
+  id: string
+  newStatus: WorkOrderStatus
+  userName: string
+  createdAt: string
 }
 
 export type VehicleHistory = {

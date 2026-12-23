@@ -228,6 +228,11 @@ function WorkOrderCard({
         <StatusBadge status={order.status} />
       </div>
       <p className='mt-1 text-sm text-muted-foreground'>{details.join(', ')}</p>
+      {order.diagnosis && (
+        <p className='mt-1 break-words whitespace-pre-line'>
+          Tespit: {order.diagnosis}
+        </p>
+      )}
       {previousOwner && (
         <p className='mt-1 text-sm'>O zamanki sahibi: {previousOwner}</p>
       )}

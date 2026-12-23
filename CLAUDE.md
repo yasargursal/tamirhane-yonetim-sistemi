@@ -106,6 +106,7 @@ erDiagram
   customers ||--o{ work_orders : ""
   vehicles ||--o{ work_orders : ""
   work_orders ||--o{ work_order_items : ""
+  work_orders ||--o{ work_order_status_changes : ""
   parts ||--o{ work_order_items : ""
   parts ||--o{ stock_movements : ""
   work_order_items ||--o{ stock_movements : ""
@@ -121,7 +122,8 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `users` | id, full_name, username (unique), password_hash, role (`owner`, `cashier`, `mechanic`), is_active |
 | `customers` | id, full_name, phone?, note? |
 | `vehicles` | id, customer_id, plate, brand?, model?, year? |
-| `work_orders` | id, number, customer_id, vehicle_id, assigned_user_id?, status, complaint, odometer_km?, delivered_at? |
+| `work_orders` | id, number, customer_id, vehicle_id, assigned_user_id?, status, complaint, diagnosis?, odometer_km?, delivered_at? |
+| `work_order_status_changes` | id, work_order_id, old_status?, new_status, user_id |
 | `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, removed_at? |
 | `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, is_active |
 | `stock_movements` | id, part_id, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), work_order_item_id?, user_id, note?, idempotency_key? |
@@ -147,6 +149,8 @@ Kısıtlar ve indeksler:
 - Numara, `shops.next_work_order_no` aynı transaction içinde artırılarak alınır.
 - `waiting`, `in_progress` ve `ready` arasında serbestçe geçilir. `delivered` ve `cancelled` son durumdur, iş emri bir daha değişmez.
 - İş emrini değiştiren her işlem önce satırı `FOR UPDATE` ile kilitler (`ChangeOpenOrderAsync`).
+- Her durum değişikliği `work_order_status_changes` tablosuna yazılır (`ChangeOpenOrderAsync` içinde, tek yerden). Kayıtlar değiştirilmez ve silinmez.
+- Şikayet (`complaint`) müşterinin sözü, arıza tespiti (`diagnosis`) ustanın bulduğudur.
 - Satır tutarı kuruşa yuvarlanır, toplam yuvarlanmış tutarlardan hesaplanır.
 
 **Stok**
