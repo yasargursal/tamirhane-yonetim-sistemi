@@ -17,7 +17,7 @@ function AccountsPage() {
 
   return (
     <div className='space-y-6'>
-      <h1 className='text-xl font-semibold'>Borçlar</h1>
+      <h1 className='text-2xl font-semibold tracking-tight'>Borçlar</h1>
       <TextField
         label='Müşteri ara'
         placeholder='Ad veya telefon'
@@ -76,7 +76,7 @@ type Row = {
 
 function CustomerList({ customers }: { customers: Row[] }) {
   return (
-    <ul className='divide-y overflow-hidden rounded-lg border bg-card'>
+    <ul className='divide-y overflow-hidden rounded-xl border bg-card shadow-xs'>
       {customers.map((customer) => (
         <li key={customer.id}>
           <Link

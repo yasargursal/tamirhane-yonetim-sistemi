@@ -8,7 +8,7 @@ import { ChoiceField, FormActions, TextField } from '@/components/field'
 import { paymentMethods } from './payment-methods'
 
 type Props = { account: Account; onClose: () => void }
-const formClass = 'space-y-5 rounded-lg border bg-card p-4'
+const formClass = 'space-y-5 rounded-xl border bg-card shadow-xs p-4 sm:p-5'
 
 function useAddTransaction(
   customerId: string,

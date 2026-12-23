@@ -59,13 +59,15 @@ function PartDetail({ part }: { part: Part }) {
   return (
     <>
       <header className='space-y-1'>
-        <h1 className='text-xl font-semibold break-words'>{part.name}</h1>
+        <h1 className='text-2xl font-semibold tracking-tight break-words'>
+          {part.name}
+        </h1>
         {part.code && <p className='text-muted-foreground'>{part.code}</p>}
         {!part.isActive && (
           <p className='font-medium'>Kaldırıldı, yeni işlere eklenemez.</p>
         )}
       </header>
-      <dl className='rounded-lg border bg-card p-4'>
+      <dl className='rounded-xl border bg-card p-4 shadow-xs sm:p-5'>
         <dt className='text-sm text-muted-foreground'>Eldeki miktar</dt>
         <dd className='text-3xl font-bold tabular-nums'>
           {formatNumber(part.quantityOnHand)} {part.unit}
@@ -177,7 +179,7 @@ function Movements({ part }: { part: Part }) {
       ) : movements.length === 0 ? (
         <p className='text-muted-foreground'>Henüz hareket yok.</p>
       ) : (
-        <ul className='divide-y rounded-lg border bg-card px-4'>
+        <ul className='divide-y rounded-xl border bg-card px-4 shadow-xs'>
           {movements.map((movement) => (
             <li
               key={movement.id}

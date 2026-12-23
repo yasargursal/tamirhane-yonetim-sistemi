@@ -66,9 +66,10 @@ Temel akış:
 Arayüz kuralları:
 
 - Shadcn Admin'den yalnızca ayar dosyaları ve `components/ui` alındı. Demo sayfaları ve yan menü alınmadı. Yeni bir bileşen gerekirse aynı yerden eklenir.
-- Sayfa düzeni önce telefona göre yapılır. Dokunulan öğeler en az 44 piksel yüksekliğindedir. Koyu tema cihazın ayarını izler.
+- Sayfa düzeni önce telefona göre yapılır. Bölümler telefonda alt menüde, geniş ekranda sol menüdedir. Dokunulan öğeler en az 44 piksel yüksekliğindedir. Açık tema varsayılandır, koyu tema kullanıcı menüsünden seçilir ve cihazda hatırlanır (Yaşar siyah görünümü beğenmedi).
 - API çağrıları `src/lib/api.ts`, sorgular `src/lib/queries.ts` üzerinden yapılır. Sunucu verisi TanStack Query'de tutulur.
 - Bir konuya ait formlar `src/features/<konu>` içindedir. İş emrini değiştiren her işlem `useChangeOrder` üzerinden yapılır; hata olsa da ekran sunucudaki son hali yeniden çeker.
+- Başarılı her değişiklikte "Kaydedildi" bildirimi `main.tsx` içinden kendiliğinden çıkar. İstemeyen işlem `meta: { silent: true }` yazar. Hatalar bildirimle değil, formun içinde gösterilir.
 - Kullanıcının yazdığı sayılar `parseNumber` ile okunur (`1.250,50` ve `4,5`).
 - Adresler `src/routes` içindeki dosyalardan üretilir. `_authenticated` altındaki sayfalar giriş ister.
 

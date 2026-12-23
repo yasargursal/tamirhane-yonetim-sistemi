@@ -4,12 +4,12 @@ import { Badge } from '@/components/ui/badge'
 
 const statuses: Record<WorkOrderStatus, { label: string; className: string }> =
   {
-    waiting: { label: 'Bekliyor', className: 'border-waiting text-waiting' },
+    waiting: { label: 'Bekliyor', className: 'bg-waiting/12 text-waiting' },
     in_progress: {
       label: 'Yapılıyor',
-      className: 'border-in-progress text-in-progress',
+      className: 'bg-in-progress/15 text-in-progress',
     },
-    ready: { label: 'Hazır', className: 'border-ready text-ready' },
+    ready: { label: 'Hazır', className: 'bg-ready/15 text-ready' },
     delivered: {
       label: 'Teslim edildi',
       className: 'border-transparent bg-muted text-muted-foreground',
@@ -24,7 +24,14 @@ const statuses: Record<WorkOrderStatus, { label: string; className: string }> =
 export function StatusBadge({ status }: { status: WorkOrderStatus }) {
   const { label, className } = statuses[status]
   return (
-    <Badge variant='outline' className={cn('shrink-0', className)}>
+    <Badge
+      variant='outline'
+      className={cn(
+        'shrink-0 gap-1.5 rounded-full border-transparent px-2.5 py-1 text-xs font-semibold',
+        className
+      )}
+    >
+      <span aria-hidden className='size-1.5 rounded-full bg-current' />
       {label}
     </Badge>
   )

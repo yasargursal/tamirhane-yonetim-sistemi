@@ -9,7 +9,7 @@ import { FormActions, TextField } from '@/components/field'
 import { useChangeOrder } from './use-change-order'
 
 type Props = { orderId: string; onClose: () => void }
-const formClass = 'space-y-5 rounded-lg border bg-card p-4'
+const formClass = 'space-y-5 rounded-xl border bg-card shadow-xs p-4 sm:p-5'
 
 export function LaborForm({ orderId, onClose }: Props) {
   const [description, setDescription] = useState('')

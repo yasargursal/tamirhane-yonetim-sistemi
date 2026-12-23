@@ -68,7 +68,10 @@ export function SelectField({
   )
 }
 
-export type Choice<T extends string> = { value: T; label: string }
+export type Choice<T extends string> = {
+  value: T
+  label: string
+}
 
 /** Birkaç seçenekten birini seçmek için yan yana düğmeler. Altta gerçek radio olduğu için klavyeyle de çalışır. */
 export function ChoiceField<T extends string>({
@@ -88,11 +91,11 @@ export function ChoiceField<T extends string>({
   return (
     <fieldset disabled={disabled} className='space-y-2'>
       <legend className='text-sm font-medium'>{label}</legend>
-      <div className='flex overflow-hidden rounded-md border border-input bg-card'>
+      <div className='flex gap-1 rounded-lg border bg-muted p-1'>
         {choices.map((choice) => (
           <label
             key={choice.value}
-            className='flex min-h-12 flex-1 cursor-pointer items-center justify-center border-input px-1 text-center text-sm font-medium not-first:border-l has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-focus-visible:ring-inset has-disabled:cursor-default'
+            className='flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md px-1 text-center text-sm font-medium text-muted-foreground hover:text-foreground has-checked:bg-card has-checked:font-semibold has-checked:text-primary has-checked:shadow-sm has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:cursor-default dark:has-checked:bg-input dark:has-checked:text-foreground'
           >
             <input
               type='radio'

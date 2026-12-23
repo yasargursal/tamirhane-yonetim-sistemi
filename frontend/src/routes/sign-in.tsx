@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ErrorMessage } from '@/components/error-message'
+import { Logo } from '@/components/logo'
 import { PasswordInput } from '@/components/password-input'
 
 export const Route = createFileRoute('/sign-in')({
@@ -25,6 +26,7 @@ function SignIn() {
   const queryClient = useQueryClient()
 
   const login = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       api('/auth/login', { method: 'POST', body: { username, password } }),
     onSuccess: () => {
@@ -40,14 +42,18 @@ function SignIn() {
   }
 
   return (
-    <main className='mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-8 p-4'>
-      <div className='space-y-1'>
-        <h1 className='text-3xl font-bold'>Tamirhane</h1>
+    <main className='flex min-h-svh flex-col items-center justify-center gap-6 p-4'>
+      <div className='space-y-1 text-center'>
+        <Logo className='mx-auto mb-4 size-14 rounded-xl' />
+        <h1 className='text-2xl font-semibold tracking-tight'>Tamirhane</h1>
         <p className='text-muted-foreground'>
           Devam etmek için hesabınla giriş yap.
         </p>
       </div>
-      <form onSubmit={submit} className='space-y-5'>
+      <form
+        onSubmit={submit}
+        className='w-full max-w-sm space-y-5 rounded-xl border bg-card p-5 shadow-sm sm:p-6'
+      >
         <div className='space-y-2'>
           <Label htmlFor='username'>Kullanıcı adı</Label>
           <Input

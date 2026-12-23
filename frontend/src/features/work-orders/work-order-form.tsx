@@ -62,7 +62,7 @@ export function WorkOrderForm({
     <form
       onSubmit={submit}
       noValidate
-      className='space-y-5 rounded-lg border bg-card p-4'
+      className='space-y-5 rounded-xl border bg-card p-4 shadow-xs sm:p-5'
     >
       <TextAreaField
         label='Müşterinin şikayeti veya yapılacak iş'

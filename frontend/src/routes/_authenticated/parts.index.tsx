@@ -46,7 +46,7 @@ function PartsPage() {
   return (
     <div className='space-y-6'>
       <div className='flex items-center justify-between gap-3'>
-        <h1 className='text-xl font-semibold'>Stok</h1>
+        <h1 className='text-2xl font-semibold tracking-tight'>Stok</h1>
         {me.role !== 'mechanic' && !adding && (
           <Button className='h-11 text-base' onClick={() => setAdding(true)}>
             <Plus />
@@ -87,7 +87,7 @@ function PartsPage() {
               : 'Henüz parça eklenmemiş.'}
         </p>
       ) : (
-        <ul className='divide-y overflow-hidden rounded-lg border bg-card'>
+        <ul className='divide-y overflow-hidden rounded-xl border bg-card shadow-xs'>
           {parts.map((part) => (
             <li key={part.id}>
               <PartRow part={part} />

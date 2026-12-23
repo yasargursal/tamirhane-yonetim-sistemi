@@ -7,7 +7,9 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import { ApiError } from '@/lib/api'
+import { Toaster } from '@/components/ui/sonner'
 import { routeTree } from './routeTree.gen'
 import './styles/index.css'
 
@@ -21,7 +23,13 @@ function handleSessionEnd(error: Error) {
 }
 
 const queryClient = new QueryClient({
-  mutationCache: new MutationCache({ onError: handleSessionEnd }),
+  mutationCache: new MutationCache({
+    onError: handleSessionEnd,
+    // Yeni yazılan formda unutulmasın diye bildirim burada verilir. İstemeyen işlem meta ile kapatır.
+    onSuccess: (_data, _variables, _result, mutation) => {
+      if (!mutation.meta?.silent) toast.success('Kaydedildi')
+    },
+  }),
   queryCache: new QueryCache({
     // "me" sorgusunun 401'ini _authenticated.tsx ele alır; burada da işlenirse sonsuz döngü olur.
     onError: (error, query) => {
@@ -55,6 +63,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <Toaster />
     </QueryClientProvider>
   </StrictMode>
 )

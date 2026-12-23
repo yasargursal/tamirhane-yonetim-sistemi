@@ -26,7 +26,7 @@ function UsersPage() {
   return (
     <div className='space-y-6'>
       <div className='flex items-center justify-between gap-3'>
-        <h1 className='text-xl font-semibold'>Kullanıcılar</h1>
+        <h1 className='text-2xl font-semibold tracking-tight'>Kullanıcılar</h1>
         {editing !== 'new' && (
           <Button className='h-11 text-base' onClick={() => setEditing('new')}>
             <Plus />
@@ -45,7 +45,7 @@ function UsersPage() {
                 onClose={close}
               />
             ) : (
-              <div className='flex items-center justify-between gap-3 rounded-lg border bg-card p-4'>
+              <div className='flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5'>
                 <div className='min-w-0'>
                   <p className='font-medium break-words'>{user.fullName}</p>
                   <p className='text-sm break-words text-muted-foreground'>

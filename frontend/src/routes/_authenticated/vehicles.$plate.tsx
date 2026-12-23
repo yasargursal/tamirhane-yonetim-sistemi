@@ -6,7 +6,7 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Pencil, Phone } from 'lucide-react'
+import { ArrowLeft, Pencil } from 'lucide-react'
 import { ApiError, api } from '@/lib/api'
 import { formatDate, formatMoney, formatNumber } from '@/lib/format'
 import { meQuery, vehicleHistoryQuery } from '@/lib/queries'
@@ -14,6 +14,7 @@ import { type VehicleHistory, type WorkOrder } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
+import { PhoneButton } from '@/components/phone-button'
 import { Plate } from '@/components/plate'
 import { StatusBadge } from '@/components/status-badge'
 import { CustomerForm } from '@/features/customers/customer-form'
@@ -90,25 +91,18 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
             </Link>
           )}
         </div>
-        {customer.phone && (
-          <Button asChild variant='outline' className='h-11 bg-card text-base'>
-            <a href={`tel:${customer.phone.replace(/\s/g, '')}`}>
-              <Phone />
-              {customer.phone}
-            </a>
-          </Button>
-        )}
+        {customer.phone && <PhoneButton phone={customer.phone} />}
       </section>
       {customer.note && (
         <p className='break-words whitespace-pre-line'>{customer.note}</p>
       )}
       {editing === 'customer' && (
-        <div className='rounded-lg border bg-card p-4'>
+        <div className='rounded-xl border bg-card p-4 shadow-xs sm:p-5'>
           <CustomerForm customer={customer} onClose={close} />
         </div>
       )}
       {editing === 'vehicle' && (
-        <div className='rounded-lg border bg-card p-4'>
+        <div className='rounded-xl border bg-card p-4 shadow-xs sm:p-5'>
           <VehicleForm
             plate={vehicle.plate}
             current={{ vehicle, customer }}
@@ -220,7 +214,7 @@ function WorkOrderCard({
   ].filter(Boolean)
 
   return (
-    <article className='rounded-lg border bg-card p-4'>
+    <article className='rounded-xl border bg-card p-4 shadow-xs sm:p-5'>
       <div className='flex items-start justify-between gap-3'>
         <h3 className='min-w-0 font-semibold break-words'>
           <Link

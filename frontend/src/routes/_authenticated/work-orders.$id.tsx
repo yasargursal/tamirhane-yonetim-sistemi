@@ -6,11 +6,13 @@ import { ApiError } from '@/lib/api'
 import { formatDate, formatMoney, formatNumber } from '@/lib/format'
 import { meQuery, workOrderQuery } from '@/lib/queries'
 import { type WorkOrder, type WorkOrderStatus } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmAction } from '@/components/confirm-action'
 import { ErrorMessage, LoadError } from '@/components/error-message'
 import { ChoiceField } from '@/components/field'
+import { PhoneButton } from '@/components/phone-button'
 import { Plate } from '@/components/plate'
 import { StatusBadge } from '@/components/status-badge'
 import { DeliveryForm } from '@/features/work-orders/delivery-form'
@@ -55,21 +57,42 @@ function OrderDetail({ order }: { order: WorkOrder }) {
   return (
     <>
       <OrderHeader order={order} open={open} />
-      {open && <StatusPicker order={order} />}
-      <Items order={order} open={open} />
-      {open &&
-        (me.role === 'mechanic' ? (
-          <p className='text-sm text-muted-foreground'>
-            Teslimi kasiyer veya patron yapar.
-          </p>
-        ) : order.status === 'ready' ? (
-          <DeliveryForm order={order} />
-        ) : (
-          <p className='text-sm text-muted-foreground'>
-            Teslim etmek için önce durumu Hazır yap.
-          </p>
-        ))}
-      {open && <CancelOrder id={order.id} />}
+      <div
+        className={cn(
+          'grid gap-6',
+          open &&
+            'lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:items-start'
+        )}
+      >
+        {open && (
+          <div className='lg:col-start-2'>
+            <StatusPicker order={order} />
+          </div>
+        )}
+        <div
+          className={
+            open ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : undefined
+          }
+        >
+          <Items order={order} open={open} />
+        </div>
+        {open && (
+          <div className='space-y-6 lg:col-start-2'>
+            {me.role === 'mechanic' ? (
+              <p className='text-sm text-muted-foreground'>
+                Teslimi kasiyer veya patron yapar.
+              </p>
+            ) : order.status === 'ready' ? (
+              <DeliveryForm order={order} />
+            ) : (
+              <p className='text-sm text-muted-foreground'>
+                Teslim etmek için önce durumu Hazır yap.
+              </p>
+            )}
+            <CancelOrder id={order.id} />
+          </div>
+        )}
+      </div>
     </>
   )
 }
@@ -110,7 +133,7 @@ function OrderHeader({ order, open }: { order: WorkOrder; open: boolean }) {
       </div>
       <div className='flex items-start justify-between gap-3'>
         <div className='min-w-0'>
-          <h1 className='text-xl font-semibold break-words whitespace-pre-line'>
+          <h1 className='text-2xl font-semibold tracking-tight break-words whitespace-pre-line'>
             {order.complaint}
           </h1>
           <p className='text-muted-foreground'>{details.join(', ')}</p>
@@ -132,6 +155,7 @@ function OrderHeader({ order, open }: { order: WorkOrder; open: boolean }) {
           </Button>
         )}
       </div>
+      {order.customerPhone && <PhoneButton phone={order.customerPhone} />}
     </header>
   )
 }
@@ -169,7 +193,7 @@ function Items({ order, open }: { order: WorkOrder; open: boolean }) {
       {order.items.length === 0 ? (
         <p className='text-muted-foreground'>Henüz bir şey eklenmedi.</p>
       ) : (
-        <div className='rounded-lg border bg-card px-4'>
+        <div className='rounded-xl border bg-card px-4 shadow-xs'>
           <ul className='divide-y'>
             {order.items.map((item) => (
               <li key={item.id} className='flex items-center gap-2 py-2'>

@@ -39,7 +39,7 @@ export function DeliveryForm({ order }: { order: WorkOrder }) {
     <form
       onSubmit={submit}
       noValidate
-      className='space-y-5 rounded-lg border bg-card p-4'
+      className='space-y-5 rounded-xl border bg-card p-4 shadow-xs sm:p-5'
     >
       <h2 className='text-lg font-semibold'>Teslim et</h2>
       {order.total > 0 ? (

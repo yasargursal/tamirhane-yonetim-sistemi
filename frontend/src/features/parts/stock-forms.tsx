@@ -6,7 +6,7 @@ import { ChoiceField, FormActions, TextField } from '@/components/field'
 import { useChangePart } from './use-change-part'
 
 type Props = { part: Part; onClose: () => void }
-const formClass = 'space-y-5 rounded-lg border bg-card p-4'
+const formClass = 'space-y-5 rounded-xl border bg-card shadow-xs p-4 sm:p-5'
 const isValid = (amount: number | null) =>
   amount !== null && amount > 0 && amount <= 99_999
 

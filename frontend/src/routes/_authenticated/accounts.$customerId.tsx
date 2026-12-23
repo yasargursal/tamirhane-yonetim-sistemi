@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ArrowLeft, Phone } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { ApiError } from '@/lib/api'
 import { formatDate, formatMoney, formatMoneyChange } from '@/lib/format'
 import { accountQuery, meQuery } from '@/lib/queries'
@@ -9,6 +9,7 @@ import { type Account, type AccountTransaction } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
+import { PhoneButton } from '@/components/phone-button'
 import { CorrectionForm, PaymentForm } from '@/features/accounts/account-forms'
 import { paymentMethods } from '@/features/accounts/payment-methods'
 
@@ -51,19 +52,12 @@ function AccountDetail({ account }: { account: Account }) {
   return (
     <>
       <header className='flex flex-wrap items-center justify-between gap-3'>
-        <h1 className='min-w-0 text-xl font-semibold break-words'>
+        <h1 className='min-w-0 text-2xl font-semibold tracking-tight break-words'>
           {account.fullName}
         </h1>
-        {account.phone && (
-          <Button asChild variant='outline' className='h-11 bg-card text-base'>
-            <a href={`tel:${account.phone.replace(/\s/g, '')}`}>
-              <Phone />
-              {account.phone}
-            </a>
-          </Button>
-        )}
+        {account.phone && <PhoneButton phone={account.phone} />}
       </header>
-      <div className='rounded-lg border bg-card p-4'>
+      <div className='rounded-xl border bg-card p-4 shadow-xs sm:p-5'>
         <p className='text-sm text-muted-foreground'>
           {account.balance < 0 ? 'Dükkanın müşteriye borcu' : 'Güncel borç'}
         </p>
@@ -103,7 +97,7 @@ function AccountDetail({ account }: { account: Account }) {
         {account.transactions.length === 0 ? (
           <p className='text-muted-foreground'>Henüz hareket yok.</p>
         ) : (
-          <ul className='divide-y rounded-lg border bg-card px-4'>
+          <ul className='divide-y rounded-xl border bg-card px-4 shadow-xs'>
             {account.transactions.map((transaction) => (
               <li
                 key={transaction.id}
