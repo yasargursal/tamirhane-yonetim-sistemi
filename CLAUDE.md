@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) sürüyor: giriş, plaka arama, araç geçmişi, yeni müşteri/araç kaydı ve iş emri (teslim dahil) ekranları bitti. Sıradaki iş stok ve borç ekranları, ardından müşteri/araç düzeltme ve kullanıcı yönetimi ekranları. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) sürüyor: giriş, plaka arama, araç geçmişi, yeni müşteri/araç kaydı, iş emri (teslim dahil) ve stok ekranları bitti. Sıradaki iş borç ekranı, ardından müşteri/araç düzeltme ve kullanıcı yönetimi ekranları. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 

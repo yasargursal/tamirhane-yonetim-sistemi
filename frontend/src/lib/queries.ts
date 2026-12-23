@@ -5,6 +5,7 @@ import {
   type Customer,
   type Me,
   type Part,
+  type StockMovement,
   type VehicleHistory,
   type WorkOrder,
   type WorkOrderSummary,
@@ -42,10 +43,21 @@ export const assigneesQuery = queryOptions({
   queryFn: () => api<Assignee[]>('/work-orders/assignees'),
 })
 
-export const partsQuery = (search: string) =>
+export const partsQuery = (filter: {
+  search: string
+  low?: boolean
+  includeInactive?: boolean
+}) =>
   queryOptions({
-    queryKey: ['parts', search],
-    queryFn: () => api<Part[]>(`/parts?search=${encodeURIComponent(search)}`),
+    queryKey: ['parts', 'list', filter],
+    queryFn: () =>
+      api<Part[]>(
+        `/parts?${new URLSearchParams({
+          search: filter.search,
+          low: String(filter.low ?? false),
+          includeInactive: String(filter.includeInactive ?? false),
+        })}`
+      ),
     placeholderData: keepPreviousData, // yazarken liste kaybolup geri gelmesin
   })
 
@@ -56,4 +68,17 @@ export const customersQuery = (search: string) =>
       api<Customer[]>(`/customers?search=${encodeURIComponent(search)}`),
     enabled: search.length >= 2,
     placeholderData: keepPreviousData,
+  })
+
+export const partQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['parts', 'detail', id],
+    queryFn: () => api<Part>(`/parts/${encodeURIComponent(id)}`),
+  })
+
+export const stockMovementsQuery = (partId: string) =>
+  queryOptions({
+    queryKey: ['parts', 'movements', partId],
+    queryFn: () =>
+      api<StockMovement[]>(`/parts/${encodeURIComponent(partId)}/movements`),
   })

@@ -74,3 +74,13 @@ export type Part = {
 
 export type Assignee = { id: string; fullName: string; role: UserRole }
 export type PaymentMethod = 'cash' | 'card' | 'transfer'
+
+export type StockMovement = {
+  id: string
+  quantityChange: number
+  reason: 'purchase' | 'work_order' | 'return' | 'correction'
+  workOrderNumber: number | null
+  userName: string
+  note: string | null
+  createdAt: string
+}

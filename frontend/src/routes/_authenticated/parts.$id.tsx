@@ -1,0 +1,177 @@
+import { useState } from 'react'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { ArrowLeft, Pencil, Plus } from 'lucide-react'
+import { ApiError } from '@/lib/api'
+import {
+  formatChange,
+  formatDate,
+  formatMoney,
+  formatNumber,
+} from '@/lib/format'
+import { meQuery, partQuery, stockMovementsQuery } from '@/lib/queries'
+import { type Part, type StockMovement } from '@/lib/types'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { LoadError } from '@/components/error-message'
+import { PartForm } from '@/features/parts/part-form'
+import { CorrectionForm, PurchaseForm } from '@/features/parts/stock-forms'
+
+export const Route = createFileRoute('/_authenticated/parts/$id')({
+  component: PartPage,
+})
+
+function PartPage() {
+  const { id } = Route.useParams()
+  const { data: part, error, refetch } = useQuery(partQuery(id))
+
+  return (
+    <div className='space-y-6'>
+      <Link
+        to='/parts'
+        className='-my-2 inline-flex h-11 items-center gap-2 font-medium text-primary'
+      >
+        <ArrowLeft className='size-4' />
+        Bütün parçalar
+      </Link>
+      {part ? (
+        <PartDetail key={part.id} part={part} />
+      ) : error instanceof ApiError && error.status === 404 ? (
+        <p>Bu parça bulunamadı.</p>
+      ) : error ? (
+        <LoadError error={error} onRetry={refetch} />
+      ) : (
+        <Skeleton className='h-48 w-full' />
+      )}
+    </div>
+  )
+}
+
+function PartDetail({ part }: { part: Part }) {
+  const { data: me } = useSuspenseQuery(meQuery)
+  const [form, setForm] = useState<'purchase' | 'correction' | 'edit' | null>(
+    null
+  )
+  const close = () => setForm(null)
+
+  return (
+    <>
+      <header className='space-y-1'>
+        <h1 className='text-xl font-semibold break-words'>{part.name}</h1>
+        {part.code && <p className='text-muted-foreground'>{part.code}</p>}
+        {!part.isActive && (
+          <p className='font-medium'>Kapalı, yeni işlere eklenemez.</p>
+        )}
+      </header>
+      <dl className='rounded-lg border bg-card p-4'>
+        <dt className='text-sm text-muted-foreground'>Eldeki miktar</dt>
+        <dd className='text-3xl font-bold tabular-nums'>
+          {formatNumber(part.quantityOnHand)} {part.unit}
+        </dd>
+        {part.isLow && (
+          <dd className='font-medium text-in-progress'>
+            Azaldı, en az {formatNumber(part.minQuantity)} {part.unit} olmalı
+          </dd>
+        )}
+        <dt className='mt-4 text-sm text-muted-foreground'>Satış fiyatı</dt>
+        <dd className='text-lg font-semibold tabular-nums'>
+          {formatMoney(part.salePrice)}
+        </dd>
+      </dl>
+      {form === 'purchase' && <PurchaseForm part={part} onClose={close} />}
+      {form === 'correction' && <CorrectionForm part={part} onClose={close} />}
+      {form === 'edit' && (
+        <PartForm part={part} onDone={close} onCancel={close} />
+      )}
+      {form === null && me.role !== 'mechanic' && (
+        <div className='flex flex-wrap gap-3'>
+          <Button
+            className='h-12 grow text-base sm:grow-0'
+            onClick={() => setForm('purchase')}
+          >
+            <Plus />
+            Stok girişi
+          </Button>
+          {me.role === 'owner' && (
+            <>
+              <Button
+                variant='outline'
+                className='h-12 grow bg-card text-base sm:grow-0'
+                onClick={() => setForm('correction')}
+              >
+                Stoğu düzelt
+              </Button>
+              <Button
+                variant='outline'
+                className='h-12 grow bg-card text-base sm:grow-0'
+                onClick={() => setForm('edit')}
+              >
+                <Pencil />
+                Bilgileri düzelt
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {me.role !== 'mechanic' && <Movements part={part} />}
+    </>
+  )
+}
+
+function Movements({ part }: { part: Part }) {
+  const {
+    data: movements,
+    error,
+    refetch,
+  } = useQuery(stockMovementsQuery(part.id))
+
+  return (
+    <section className='space-y-3'>
+      <h2 className='text-lg font-semibold'>Stok hareketleri</h2>
+      {error ? (
+        <LoadError error={error} onRetry={refetch} />
+      ) : !movements ? (
+        <Skeleton className='h-24 w-full' />
+      ) : movements.length === 0 ? (
+        <p className='text-muted-foreground'>Henüz hareket yok.</p>
+      ) : (
+        <ul className='divide-y rounded-lg border bg-card px-4'>
+          {movements.map((movement) => (
+            <li
+              key={movement.id}
+              className='flex items-start justify-between gap-3 py-3'
+            >
+              <span className='min-w-0'>
+                <span className='block font-medium'>
+                  {describeMovement(movement)}
+                </span>
+                {movement.note && (
+                  <span className='block break-words'>{movement.note}</span>
+                )}
+                <span className='block text-sm text-muted-foreground'>
+                  {formatDate(movement.createdAt)}, {movement.userName}
+                </span>
+              </span>
+              <span className='shrink-0 font-semibold tabular-nums'>
+                {formatChange(movement.quantityChange)} {part.unit}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function describeMovement({ reason, workOrderNumber }: StockMovement): string {
+  switch (reason) {
+    case 'purchase':
+      return 'Stok girişi'
+    case 'work_order':
+      return `İş emri ${workOrderNumber} için kullanıldı`
+    case 'return':
+      return `İş emri ${workOrderNumber} üzerinden iade`
+    case 'correction':
+      return 'Düzeltme'
+  }
+}

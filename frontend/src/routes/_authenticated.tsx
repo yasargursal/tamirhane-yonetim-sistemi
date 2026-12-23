@@ -8,6 +8,7 @@ import {
   Outlet,
   createFileRoute,
   redirect,
+  useLocation,
   useNavigate,
 } from '@tanstack/react-router'
 import { LogOut, UserRound } from 'lucide-react'
@@ -44,7 +45,13 @@ const roleNames: Record<UserRole, string> = {
   mechanic: 'Usta',
 }
 
+const sections = [
+  { to: '/', label: 'Araçlar', match: ['/', '/vehicles', '/work-orders'] },
+  { to: '/parts', label: 'Stok', match: ['/parts'] },
+] as const
+
 function Layout() {
+  const pathname = useLocation({ select: (location) => location.pathname })
   const { data: me } = useSuspenseQuery(meQuery)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -58,7 +65,7 @@ function Layout() {
 
   return (
     <>
-      <header className='border-b bg-card'>
+      <header className='bg-card'>
         <div className='mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4'>
           <Link to='/' className='truncate font-semibold'>
             {me.shopName}
@@ -86,6 +93,27 @@ function Layout() {
           </DropdownMenu>
         </div>
       </header>
+      <nav aria-label='Bölümler' className='border-b bg-card'>
+        <div className='mx-auto flex max-w-3xl px-2'>
+          {sections.map(({ to, label, match }) => {
+            const active = match.some(
+              (prefix) =>
+                pathname === prefix ||
+                (prefix !== '/' && pathname.startsWith(prefix + '/'))
+            )
+            return (
+              <Link
+                key={to}
+                to={to}
+                aria-current={active ? 'page' : undefined}
+                className='flex h-12 items-center border-b-[3px] border-transparent px-4 font-medium text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground'
+              >
+                {label}
+              </Link>
+            )
+          })}
+        </div>
+      </nav>
       {logout.error && (
         <p role='alert' className='bg-destructive p-2 text-center text-white'>
           Çıkış yapılamadı. {logout.error.message}

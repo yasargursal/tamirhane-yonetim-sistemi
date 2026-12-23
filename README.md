@@ -2,7 +2,7 @@
 
 Oto tamirhaneleri için sade bir yönetim sistemi: plakayla araç geçmişi, iş emri, stok ve veresiye takibi.
 
-**Durum:** Geliştiriliyor. API hazır: giriş ve roller, dükkan ayrımı, müşteri, araç, iş emri, stok ve veresiye. Arayüzde giriş, plaka arama, araç kaydı ve iş emri ekranları hazır; stok ve borç ekranları yapılıyor.
+**Durum:** Geliştiriliyor. API hazır: giriş ve roller, dükkan ayrımı, müşteri, araç, iş emri, stok ve veresiye. Arayüzde giriş, plaka arama, araç kaydı, iş emri ve stok ekranları hazır; borç ekranı yapılıyor.
 
 ## Teknolojiler
 

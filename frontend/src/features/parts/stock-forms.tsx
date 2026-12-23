@@ -1,0 +1,121 @@
+import { useState, type FormEvent } from 'react'
+import { formatNumber, parseNumber } from '@/lib/format'
+import { type Part } from '@/lib/types'
+import { ErrorMessage } from '@/components/error-message'
+import { ChoiceField, FormActions, TextField } from '@/components/field'
+import { useChangePart } from './use-change-part'
+
+type Props = { part: Part; onClose: () => void }
+const formClass = 'space-y-5 rounded-lg border bg-card p-4'
+const isValid = (amount: number | null) =>
+  amount !== null && amount > 0 && amount <= 99_999
+
+/** Satın alınan parçayı stoğa ekler. */
+export function PurchaseForm({ part, onClose }: Props) {
+  const [quantity, setQuantity] = useState('')
+  const [note, setNote] = useState('')
+  const [showErrors, setShowErrors] = useState(false)
+  const save = useChangePart(part.id, onClose)
+  const amount = parseNumber(quantity, 3)
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    setShowErrors(true)
+    if (!isValid(amount)) return
+    save.mutate({
+      path: '/purchases',
+      method: 'POST',
+      body: { quantity: amount, note: note.trim() || null },
+    })
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className={formClass}>
+      <h2 className='text-lg font-semibold'>Stok girişi</h2>
+      <TextField
+        label={`Gelen miktar (${part.unit})`}
+        inputMode='decimal'
+        value={quantity}
+        onChange={(e) => setQuantity(e.target.value)}
+        autoFocus
+        error={
+          showErrors && !isValid(amount) && 'Miktarı rakamla yaz, örnek: 10'
+        }
+      />
+      <TextField
+        label='Not (isteğe bağlı)'
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        maxLength={500}
+      />
+      {save.error && <ErrorMessage>{save.error.message}</ErrorMessage>}
+      <FormActions
+        submitLabel='Stoğa ekle'
+        pending={save.isPending}
+        onCancel={onClose}
+      />
+    </form>
+  )
+}
+
+/** Sayım farkı, kırılan veya kaybolan parça gibi durumlar için. */
+export function CorrectionForm({ part, onClose }: Props) {
+  const [direction, setDirection] = useState<'down' | 'up'>('down')
+  const [quantity, setQuantity] = useState('')
+  const [note, setNote] = useState('')
+  const [showErrors, setShowErrors] = useState(false)
+  const save = useChangePart(part.id, onClose)
+  const amount = parseNumber(quantity, 3)
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    setShowErrors(true)
+    if (!isValid(amount) || !note.trim()) return
+    save.mutate({
+      path: '/corrections',
+      method: 'POST',
+      body: { quantityChange: direction === 'down' ? -amount! : amount, note },
+    })
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className={formClass}>
+      <div>
+        <h2 className='text-lg font-semibold'>Stok düzeltme</h2>
+        <p className='text-sm text-muted-foreground'>
+          Kayıtta {formatNumber(part.quantityOnHand)} {part.unit} görünüyor.
+        </p>
+      </div>
+      <ChoiceField
+        label='Gerçekte'
+        choices={[
+          { value: 'down', label: 'Daha az var' },
+          { value: 'up', label: 'Daha çok var' },
+        ]}
+        value={direction}
+        onChange={setDirection}
+      />
+      <TextField
+        label={`Fark (${part.unit})`}
+        inputMode='decimal'
+        value={quantity}
+        onChange={(e) => setQuantity(e.target.value)}
+        error={showErrors && !isValid(amount) && 'Farkı rakamla yaz, örnek: 2'}
+      />
+      <TextField
+        label='Nedeni'
+        placeholder='Örnek: sayım farkı'
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        maxLength={500}
+        error={showErrors && !note.trim() && 'Düzeltmenin nedenini yaz.'}
+      />
+      {save.error && <ErrorMessage>{save.error.message}</ErrorMessage>}
+      <FormActions
+        submitLabel='Stoğu düzelt'
+        pending={save.isPending}
+        onCancel={onClose}
+      />
+    </form>
+  )
+}

@@ -126,7 +126,7 @@ function PartPicker({
 }) {
   const [search, setSearch] = useState('')
   const { data: parts, error } = useQuery(
-    partsQuery(useDeferredValue(search.trim()))
+    partsQuery({ search: useDeferredValue(search.trim()) })
   )
 
   return (

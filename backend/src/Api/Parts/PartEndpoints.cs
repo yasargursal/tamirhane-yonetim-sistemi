@@ -46,6 +46,7 @@ public static class PartEndpoints
     {
         var group = app.MapGroup("/api/parts");
         group.MapGet("/", SearchAsync); // usta da iş emrine eklemek için parçaları görür
+        group.MapGet("/{id:guid}", GetAsync);
         group.MapPost("/", CreateAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
         group.MapPut("/{id:guid}", UpdateAsync).RequireAuthorization(AuthSetup.OwnerOnly);
         group.MapGet("/{id:guid}/movements", ListMovementsAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
@@ -68,6 +69,11 @@ public static class PartEndpoints
 
         return SelectResponse(parts.OrderBy(p => p.Name).ThenBy(p => p.Id).Take(MaxResults)).ToListAsync();
     }
+
+    private static async Task<IResult> GetAsync(Guid id, AppDbContext db) =>
+        await SelectResponse(db.Parts.Where(p => p.Id == id)).SingleOrDefaultAsync() is { } part
+            ? Results.Ok(part)
+            : PartNotFound();
 
     private static async Task<IResult> CreateAsync(
         CreatePartRequest request, AppDbContext db, CurrentUser currentUser, StockService stock)

@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedPartsIndexRouteImport } from './routes/_authenticated/parts.index'
+import { Route as AuthenticatedPartsIdRouteImport } from './routes/_authenticated/parts.$id'
 import { Route as AuthenticatedVehiclesPlateRouteImport } from './routes/_authenticated/vehicles.$plate'
 import { Route as AuthenticatedWorkOrdersIdRouteImport } from './routes/_authenticated/work-orders.$id'
 
@@ -27,6 +29,16 @@ const SignInRoute = SignInRouteImport.update({
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedPartsIndexRoute = AuthenticatedPartsIndexRouteImport.update({
+  id: '/parts/',
+  path: '/parts/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedPartsIdRoute = AuthenticatedPartsIdRouteImport.update({
+  id: '/parts/$id',
+  path: '/parts/$id',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedVehiclesPlateRoute =
@@ -45,35 +57,55 @@ const AuthenticatedWorkOrdersIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/sign-in': typeof SignInRoute
+  '/parts/$id': typeof AuthenticatedPartsIdRoute
   '/vehicles/$plate': typeof AuthenticatedVehiclesPlateRoute
   '/work-orders/$id': typeof AuthenticatedWorkOrdersIdRoute
+  '/parts/': typeof AuthenticatedPartsIndexRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/': typeof AuthenticatedIndexRoute
+  '/parts/$id': typeof AuthenticatedPartsIdRoute
   '/vehicles/$plate': typeof AuthenticatedVehiclesPlateRoute
   '/work-orders/$id': typeof AuthenticatedWorkOrdersIdRoute
+  '/parts': typeof AuthenticatedPartsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/parts/$id': typeof AuthenticatedPartsIdRoute
   '/_authenticated/vehicles/$plate': typeof AuthenticatedVehiclesPlateRoute
   '/_authenticated/work-orders/$id': typeof AuthenticatedWorkOrdersIdRoute
+  '/_authenticated/parts/': typeof AuthenticatedPartsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/vehicles/$plate' | '/work-orders/$id'
+  fullPaths:
+    | '/'
+    | '/sign-in'
+    | '/parts/$id'
+    | '/vehicles/$plate'
+    | '/work-orders/$id'
+    | '/parts/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/sign-in' | '/' | '/vehicles/$plate' | '/work-orders/$id'
+  to:
+    | '/sign-in'
+    | '/'
+    | '/parts/$id'
+    | '/vehicles/$plate'
+    | '/work-orders/$id'
+    | '/parts'
   id:
     | '__root__'
     | '/_authenticated'
     | '/sign-in'
     | '/_authenticated/'
+    | '/_authenticated/parts/$id'
     | '/_authenticated/vehicles/$plate'
     | '/_authenticated/work-orders/$id'
+    | '/_authenticated/parts/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -104,6 +136,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/parts/': {
+      id: '/_authenticated/parts/'
+      path: '/parts'
+      fullPath: '/parts/'
+      preLoaderRoute: typeof AuthenticatedPartsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/parts/$id': {
+      id: '/_authenticated/parts/$id'
+      path: '/parts/$id'
+      fullPath: '/parts/$id'
+      preLoaderRoute: typeof AuthenticatedPartsIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/vehicles/$plate': {
       id: '/_authenticated/vehicles/$plate'
       path: '/vehicles/$plate'
@@ -123,14 +169,18 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedPartsIdRoute: typeof AuthenticatedPartsIdRoute
   AuthenticatedVehiclesPlateRoute: typeof AuthenticatedVehiclesPlateRoute
   AuthenticatedWorkOrdersIdRoute: typeof AuthenticatedWorkOrdersIdRoute
+  AuthenticatedPartsIndexRoute: typeof AuthenticatedPartsIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedPartsIdRoute: AuthenticatedPartsIdRoute,
   AuthenticatedVehiclesPlateRoute: AuthenticatedVehiclesPlateRoute,
   AuthenticatedWorkOrdersIdRoute: AuthenticatedWorkOrdersIdRoute,
+  AuthenticatedPartsIndexRoute: AuthenticatedPartsIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

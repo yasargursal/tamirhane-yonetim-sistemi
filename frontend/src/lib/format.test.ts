@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatPlate, normalizePlate, parseNumber } from './format'
+import {
+  formatDate,
+  formatNumber,
+  formatPlate,
+  normalizePlate,
+  parseNumber,
+} from './format'
 
 describe('plaka', () => {
   it.each([
@@ -40,3 +46,10 @@ it('tarihi Türkiye saatiyle gösterir', () => {
   // UTC 22:30, Türkiye'de ertesi gün 01:30
   expect(formatDate('2026-12-22T22:30:00Z')).toBe('23 Aralık 2026')
 })
+
+it.each([0, 4.5, 1250, 1234.567, 15000])(
+  '%s forma yazılıp geri okununca değişmez',
+  (value) => {
+    expect(parseNumber(formatNumber(value), 3)).toBe(value)
+  }
+)

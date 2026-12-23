@@ -16,6 +16,10 @@ const money = new Intl.NumberFormat('tr-TR', {
   style: 'currency',
   currency: 'TRY',
 })
+const signedNumber = new Intl.NumberFormat('tr-TR', {
+  maximumFractionDigits: 3,
+  signDisplay: 'exceptZero',
+})
 const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 })
 // Zamanlar veritabanında UTC, ekranda Türkiye saatiyle.
 const date = new Intl.DateTimeFormat('tr-TR', {
@@ -38,4 +42,6 @@ export function parseNumber(text: string, maxDecimals: number): number | null {
 
 export const formatMoney = (value: number) => money.format(value)
 export const formatNumber = (value: number) => number.format(value)
+/** Artışı da işaretiyle gösterir: +5, -4,5 */
+export const formatChange = (value: number) => signedNumber.format(value)
 export const formatDate = (iso: string) => date.format(new Date(iso))

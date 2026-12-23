@@ -147,6 +147,8 @@ public class StockTests(ApiFixture api)
         var correction = new { quantityChange = 1, note = "X" };
 
         var mechanic = await api.LoginAsync("usta");
+        Assert.Equal(5, (await GetAsync(mechanic, url)).GetProperty("quantityOnHand").GetDecimal());
+        await SendAsync(mechanic, HttpMethod.Get, $"{url}/movements", null, HttpStatusCode.Forbidden);
         await SendAsync(mechanic, HttpMethod.Post, "/api/parts", new { name = "X", unit = "adet", salePrice = 1 }, HttpStatusCode.Forbidden);
         await SendAsync(mechanic, HttpMethod.Post, $"{url}/purchases", new { quantity = 1 }, HttpStatusCode.Forbidden);
         await SendAsync(mechanic, HttpMethod.Put, url, update, HttpStatusCode.Forbidden);
@@ -167,6 +169,7 @@ public class StockTests(ApiFixture api)
         var other = await api.LoginAsync("patron2");
 
         Assert.Equal(0, (await GetAsync(other, "/api/parts?includeInactive=true")).GetArrayLength());
+        await SendAsync(other, HttpMethod.Get, $"/api/parts/{partId}", null, HttpStatusCode.NotFound);
         await SendAsync(other, HttpMethod.Get, $"/api/parts/{partId}/movements", null, HttpStatusCode.NotFound);
         await SendAsync(other, HttpMethod.Post, $"/api/parts/{partId}/purchases", new { quantity = 1 }, HttpStatusCode.NotFound);
         await SendAsync(other, HttpMethod.Post, $"/api/parts/{partId}/corrections", new { quantityChange = -1, note = "X" }, HttpStatusCode.NotFound);
