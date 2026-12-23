@@ -1,9 +1,8 @@
 using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using static Api.Tests.TestHelpers;
 
 namespace Api.Tests;
 
@@ -207,30 +206,5 @@ public class WorkOrderFlowTests(ApiFixture api)
             .Order();
 
         Assert.Equal(["/api/auth/login", "/health"], publicRoutes);
-    }
-
-    private static async Task<JsonElement> GetAsync(HttpClient client, string url) =>
-        await client.GetFromJsonAsync<JsonElement>(url);
-
-    private static async Task<JsonElement> SendAsync(
-        HttpClient client, HttpMethod method, string url, object? body, HttpStatusCode expected = HttpStatusCode.OK)
-    {
-        using var request = new HttpRequestMessage(method, url);
-        if (body is not null) request.Content = JsonContent.Create(body);
-        using var response = await client.SendAsync(request);
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True(expected == response.StatusCode, $"{method} {url}: beklenen {expected}, gelen {response.StatusCode} {text}");
-        return JsonSerializer.Deserialize<JsonElement>(text);
-    }
-
-    private static async Task<Guid> CreateCustomerAsync(HttpClient client, string fullName) =>
-        (await SendAsync(client, HttpMethod.Post, "/api/customers", new { fullName }, HttpStatusCode.Created)).GetProperty("id").GetGuid();
-
-    private static async Task<(Guid VehicleId, string Plate, Guid CustomerId)> CreateVehicleAsync(HttpClient client)
-    {
-        var customerId = await CreateCustomerAsync(client, "Test Müşterisi");
-        var plate = $"34T{Random.Shared.Next(1_000_000, 9_999_999)}";
-        var vehicle = await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate, brand = "Test" }, HttpStatusCode.Created);
-        return (vehicle.GetProperty("id").GetGuid(), plate, customerId);
     }
 }

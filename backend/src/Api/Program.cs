@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Api.Accounts;
 using Api.Auth;
 using Api.Customers;
 using Api.Data;
+using Api.Parts;
 using Api.Users;
 using Api.Vehicles;
 using Api.WorkOrders;
@@ -17,6 +19,7 @@ builder.Services.AddDbContext<AppDbContext>(options => options
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
 
 builder.Services.AddShopAuth(builder.Environment);
+builder.Services.AddScoped<StockService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation(); // istek kayıtlarındaki [Required] gibi kuralları uygular
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(
@@ -49,5 +52,7 @@ app.MapUserEndpoints();
 app.MapCustomerEndpoints();
 app.MapVehicleEndpoints();
 app.MapWorkOrderEndpoints();
+app.MapPartEndpoints();
+app.MapAccountEndpoints();
 
 app.Run();

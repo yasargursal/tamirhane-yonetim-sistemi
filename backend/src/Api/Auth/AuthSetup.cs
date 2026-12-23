@@ -15,6 +15,7 @@ namespace Api.Auth;
 public static class AuthSetup
 {
     public const string OwnerOnly = "owner-only";
+    public const string CashierOrOwner = "cashier-or-owner";
     public const string LoginRateLimit = "login";
     private const string StampClaim = "stamp";
 
@@ -44,7 +45,8 @@ public static class AuthSetup
         services.AddAuthorizationBuilder()
             // Yetkisi belirtilmeyen her endpoint giriş ister. Herkese açık olanlar AllowAnonymous ile işaretlenir.
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
-            .AddPolicy(OwnerOnly, policy => policy.RequireRole(nameof(UserRole.Owner)));
+            .AddPolicy(OwnerOnly, policy => policy.RequireRole(nameof(UserRole.Owner)))
+            .AddPolicy(CashierOrOwner, policy => policy.RequireRole(nameof(UserRole.Cashier), nameof(UserRole.Owner)));
 
         services.AddRateLimiter(options =>
         {

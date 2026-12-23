@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using Api.Accounts;
 using Api.Auth;
 using Api.Common;
 using Api.Data;
 using Api.Data.Entities;
+using Api.Parts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.WorkOrders;
@@ -22,8 +24,13 @@ public record ChangeStatusRequest([Required] WorkOrderStatus? Status);
 
 public record AddLaborRequest(
     [Required, MaxLength(200)] string Description,
-    [Range(0, 9_999_999)] decimal UnitPrice,
-    [Range(0.001, 9_999)] decimal Quantity = 1);
+    [Range(0, 9_999_999), DecimalPlaces(2)] decimal UnitPrice,
+    [Range(0.001, 9_999), DecimalPlaces(3)] decimal Quantity = 1);
+
+public record AddPartRequest([Required] Guid? PartId, [Range(0.001, 9_999), DecimalPlaces(3)] decimal Quantity);
+
+/// <summary>Ödeme boşsa tutarın tamamı veresiye kalır.</summary>
+public record DeliverRequest(PaymentRequest? Payment);
 
 public record AssigneeResponse(Guid Id, string FullName, UserRole Role);
 
@@ -41,6 +48,8 @@ public static class WorkOrderEndpoints
         group.MapPut("/{id:guid}", UpdateAsync);
         group.MapPut("/{id:guid}/status", ChangeStatusAsync);
         group.MapPost("/{id:guid}/labor", AddLaborAsync);
+        group.MapPost("/{id:guid}/parts", AddPartAsync);
+        group.MapPost("/{id:guid}/delivery", DeliverAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
         group.MapDelete("/{id:guid}/items/{itemId:guid}", RemoveItemAsync);
     }
 
@@ -127,16 +136,24 @@ public static class WorkOrderEndpoints
             return null;
         });
 
-    private static Task<IResult> ChangeStatusAsync(Guid id, ChangeStatusRequest request, AppDbContext db, CurrentUser currentUser) =>
+    private static Task<IResult> ChangeStatusAsync(
+        Guid id, ChangeStatusRequest request, AppDbContext db, CurrentUser currentUser, StockService stock) =>
         ChangeOpenOrderAsync(id, db, currentUser, async workOrder =>
         {
-            // Teslim borç kaydı da yazar, kendi yetkisi ve endpoint'i olacak (yol haritası 4. adım).
+            // Teslim borç kaydı da yazar, bu yüzden ayrı yetkisi ve endpoint'i var.
             if (request.Status == WorkOrderStatus.Delivered)
-                return Problems.BadRequest("Teslim işlemi buradan yapılamaz.");
-            // Parçalar stoğa dönmeden iptal edilirse stok yanlış kalır (yol haritası 4. adım).
-            if (request.Status == WorkOrderStatus.Cancelled && await db.WorkOrderItems.AnyAsync(i =>
-                    i.WorkOrderId == id && i.Type == WorkOrderItemType.Part && i.RemovedAt == null))
-                return Problems.Conflict("Parça eklenmiş iş emri henüz iptal edilemiyor.");
+                return Problems.BadRequest("Teslim için teslim etme işlemini kullan.");
+
+            if (request.Status == WorkOrderStatus.Cancelled)
+            {
+                // Satırlar kayıtta kalır, yalnızca parçalar stoğa döner. Hep aynı sırayla güncellenir ki
+                // aynı anda iptal edilen iki iş emri birbirini beklerken kilitlenmesin (deadlock).
+                var parts = await db.WorkOrderItems
+                    .Where(i => i.WorkOrderId == id && i.Type == WorkOrderItemType.Part && i.RemovedAt == null)
+                    .OrderBy(i => i.PartId)
+                    .ToListAsync();
+                foreach (var item in parts) await stock.ReturnAsync(item);
+            }
 
             workOrder.Status = request.Status!.Value;
             return null;
@@ -157,16 +174,78 @@ public static class WorkOrderEndpoints
             return Task.FromResult<IResult?>(null);
         });
 
-    private static Task<IResult> RemoveItemAsync(Guid id, Guid itemId, AppDbContext db, CurrentUser currentUser) =>
+    private static Task<IResult> AddPartAsync(
+        Guid id, AddPartRequest request, AppDbContext db, CurrentUser currentUser, StockService stock) =>
+        ChangeOpenOrderAsync(id, db, currentUser, async workOrder =>
+        {
+            var part = await db.Parts.AsNoTracking().SingleOrDefaultAsync(p => p.Id == request.PartId && p.IsActive);
+            if (part is null) return Problems.BadRequest("Parça bulunamadı.");
+
+            var item = new WorkOrderItem
+            {
+                ShopId = workOrder.ShopId,
+                WorkOrderId = workOrder.Id,
+                Type = WorkOrderItemType.Part,
+                PartId = part.Id,
+                Description = part.Name,
+                Quantity = request.Quantity,
+                UnitPrice = part.SalePrice,
+            };
+            db.Add(item);
+            return await stock.TryChangeAsync(part.Id, -request.Quantity, StockMovementReason.WorkOrder, item.Id)
+                ? null
+                : Problems.Conflict($"Stok yetersiz: {part.Name}");
+        });
+
+    /// <summary>Teslim, borç ve varsa ödeme tek transaction'dadır: ya hepsi kaydolur ya hiçbiri.</summary>
+    private static Task<IResult> DeliverAsync(Guid id, DeliverRequest request, AppDbContext db, CurrentUser currentUser) =>
+        ChangeOpenOrderAsync(id, db, currentUser, async workOrder =>
+        {
+            if (workOrder.Status != WorkOrderStatus.Ready)
+                return Problems.Conflict("Yalnızca hazır durumundaki iş emri teslim edilebilir.");
+
+            var items = await db.WorkOrderItems.AsNoTracking()
+                .Where(i => i.WorkOrderId == id && i.RemovedAt == null)
+                .ToListAsync();
+            var total = items.Sum(i => WorkOrderItem.CalculateTotal(i.Quantity, i.UnitPrice));
+            if (request.Payment is { } p && p.Amount > total)
+                return Problems.BadRequest("Ödeme iş emrinin tutarından fazla olamaz.");
+
+            workOrder.Status = WorkOrderStatus.Delivered;
+            workOrder.DeliveredAt = DateTimeOffset.UtcNow;
+
+            // Garanti kapsamındaki iş gibi ücretsiz işlerde borç oluşmaz.
+            if (total > 0) db.Add(NewTransaction(AccountTransactionType.Charge, total));
+            if (request.Payment is { } payment)
+            {
+                var entry = NewTransaction(AccountTransactionType.Payment, -payment.Amount);
+                entry.PaymentMethod = payment.Method;
+                entry.Note = payment.Note?.Trim();
+                db.Add(entry);
+            }
+            return null;
+
+            AccountTransaction NewTransaction(AccountTransactionType type, decimal amount) => new()
+            {
+                ShopId = workOrder.ShopId,
+                CustomerId = workOrder.CustomerId,
+                WorkOrderId = workOrder.Id,
+                UserId = currentUser.Id!.Value,
+                Type = type,
+                Amount = amount,
+            };
+        });
+
+    private static Task<IResult> RemoveItemAsync(
+        Guid id, Guid itemId, AppDbContext db, CurrentUser currentUser, StockService stock) =>
         ChangeOpenOrderAsync(id, db, currentUser, async workOrder =>
         {
             var item = await db.WorkOrderItems.SingleOrDefaultAsync(i =>
                 i.Id == itemId && i.WorkOrderId == workOrder.Id && i.RemovedAt == null);
             if (item is null) return Problems.NotFound("Satır bulunamadı.");
-            // Parça stoğa da dönmeli (yol haritası 4. adım).
-            if (item.Type == WorkOrderItemType.Part) return Problems.Conflict("Parça satırı henüz kaldırılamıyor.");
 
             item.RemovedAt = DateTimeOffset.UtcNow;
+            if (item.Type == WorkOrderItemType.Part) await stock.ReturnAsync(item);
             return null;
         });
 

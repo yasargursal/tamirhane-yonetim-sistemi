@@ -1,0 +1,160 @@
+using System.ComponentModel.DataAnnotations;
+using Api.Auth;
+using Api.Common;
+using Api.Data;
+using Api.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Api.Parts;
+
+public record CreatePartRequest(
+    [Required, MaxLength(100)] string Name,
+    [MaxLength(50)] string? Code,
+    [Required, MaxLength(20)] string Unit,
+    [Range(0, 9_999_999), DecimalPlaces(2)] decimal SalePrice,
+    [Range(0, 99_999), DecimalPlaces(3)] decimal MinQuantity = 0,
+    [Range(0, 99_999), DecimalPlaces(3)] decimal InitialQuantity = 0);
+
+public record UpdatePartRequest(
+    [Required, MaxLength(100)] string Name,
+    [MaxLength(50)] string? Code,
+    [Required, MaxLength(20)] string Unit,
+    [Required, Range(0, 9_999_999), DecimalPlaces(2)] decimal? SalePrice,
+    [Required, Range(0, 99_999), DecimalPlaces(3)] decimal? MinQuantity,
+    [Required] bool? IsActive);
+
+public record PurchaseRequest([Range(0.001, 99_999), DecimalPlaces(3)] decimal Quantity, [MaxLength(500)] string? Note);
+
+public record StockCorrectionRequest(
+    [Range(-99_999, 99_999), DecimalPlaces(3)] decimal QuantityChange,
+    [Required, MaxLength(500)] string Note);
+
+public record PartResponse(
+    Guid Id, string Name, string? Code, string Unit, decimal QuantityOnHand, decimal MinQuantity, decimal SalePrice, bool IsActive)
+{
+    public bool IsLow => QuantityOnHand < MinQuantity;
+}
+
+public record StockMovementResponse(
+    Guid Id, decimal QuantityChange, StockMovementReason Reason, int? WorkOrderNumber, string UserName, string? Note, DateTimeOffset CreatedAt);
+
+public static class PartEndpoints
+{
+    private const int MaxResults = 100;
+
+    public static void MapPartEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/parts");
+        group.MapGet("/", SearchAsync); // usta da iş emrine eklemek için parçaları görür
+        group.MapPost("/", CreateAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
+        group.MapPut("/{id:guid}", UpdateAsync).RequireAuthorization(AuthSetup.OwnerOnly);
+        group.MapGet("/{id:guid}/movements", ListMovementsAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
+        group.MapPost("/{id:guid}/purchases", PurchaseAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
+        group.MapPost("/{id:guid}/corrections", CorrectAsync).RequireAuthorization(AuthSetup.OwnerOnly);
+    }
+
+    private static Task<List<PartResponse>> SearchAsync(string? search, bool? low, bool? includeInactive, AppDbContext db)
+    {
+        var parts = db.Parts.AsQueryable();
+        if (includeInactive != true) parts = parts.Where(p => p.IsActive);
+        if (low == true) parts = parts.Where(p => p.QuantityOnHand < p.MinQuantity);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var text = SearchText.Normalize(search);
+            parts = parts.Where(p =>
+                p.Name.Replace("İ", "i").Replace("I", "i").Replace("ı", "i").ToLower().Contains(text)
+                || p.Code!.Replace("İ", "i").Replace("I", "i").Replace("ı", "i").ToLower().Contains(text));
+        }
+
+        return SelectResponse(parts.OrderBy(p => p.Name).ThenBy(p => p.Id).Take(MaxResults)).ToListAsync();
+    }
+
+    private static async Task<IResult> CreateAsync(
+        CreatePartRequest request, AppDbContext db, CurrentUser currentUser, StockService stock)
+    {
+        var part = new Part
+        {
+            ShopId = currentUser.ShopId!.Value,
+            Name = request.Name.Trim(),
+            Code = request.Code?.Trim(),
+            Unit = request.Unit.Trim(),
+            SalePrice = request.SalePrice,
+            MinQuantity = request.MinQuantity,
+        };
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        db.Add(part);
+        await db.SaveChangesAsync();
+        if (request.InitialQuantity > 0)
+        {
+            await stock.TryChangeAsync(part.Id, request.InitialQuantity, StockMovementReason.Purchase, note: "İlk stok");
+            await db.SaveChangesAsync();
+        }
+        await transaction.CommitAsync();
+
+        return Results.Created($"/api/parts/{part.Id}", await ReadAsync(part.Id, db));
+    }
+
+    /// <summary>Miktar buradan değişmez; stok girişi veya düzeltme gerekir. Eski iş emirlerinin fiyatı da değişmez.</summary>
+    private static async Task<IResult> UpdateAsync(Guid id, UpdatePartRequest request, AppDbContext db)
+    {
+        var part = await db.Parts.SingleOrDefaultAsync(p => p.Id == id);
+        if (part is null) return PartNotFound();
+
+        part.Name = request.Name.Trim();
+        part.Code = request.Code?.Trim();
+        part.Unit = request.Unit.Trim();
+        part.SalePrice = request.SalePrice!.Value;
+        part.MinQuantity = request.MinQuantity!.Value;
+        part.IsActive = request.IsActive!.Value;
+        await db.SaveChangesAsync();
+        return Results.Ok(await ReadAsync(id, db));
+    }
+
+    private static async Task<IResult> ListMovementsAsync(Guid id, AppDbContext db)
+    {
+        if (!await db.Parts.AnyAsync(p => p.Id == id)) return PartNotFound();
+
+        return Results.Ok(await db.StockMovements
+            .Where(m => m.PartId == id)
+            .OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id)
+            .Take(MaxResults)
+            .Select(m => new StockMovementResponse(
+                m.Id, m.QuantityChange, m.Reason,
+                (from i in db.WorkOrderItems
+                 join w in db.WorkOrders on i.WorkOrderId equals w.Id
+                 where i.Id == m.WorkOrderItemId
+                 select (int?)w.Number).SingleOrDefault(),
+                db.Users.Single(u => u.Id == m.UserId).FullName,
+                m.Note, m.CreatedAt))
+            .ToListAsync());
+    }
+
+    private static Task<IResult> PurchaseAsync(Guid id, PurchaseRequest request, AppDbContext db, StockService stock) =>
+        ChangeStockAsync(id, request.Quantity, StockMovementReason.Purchase, request.Note, db, stock);
+
+    private static async Task<IResult> CorrectAsync(Guid id, StockCorrectionRequest request, AppDbContext db, StockService stock) =>
+        request.QuantityChange == 0
+            ? Problems.BadRequest("Düzeltme miktarı sıfır olamaz.")
+            : await ChangeStockAsync(id, request.QuantityChange, StockMovementReason.Correction, request.Note, db, stock);
+
+    private static async Task<IResult> ChangeStockAsync(
+        Guid id, decimal change, StockMovementReason reason, string? note, AppDbContext db, StockService stock)
+    {
+        if (!await db.Parts.AnyAsync(p => p.Id == id)) return PartNotFound();
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (!await stock.TryChangeAsync(id, change, reason, note: note)) return Problems.Conflict("Stok sıfırın altına düşemez.");
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return Results.Ok(await ReadAsync(id, db));
+    }
+
+    private static Task<PartResponse> ReadAsync(Guid id, AppDbContext db) =>
+        SelectResponse(db.Parts.Where(p => p.Id == id)).SingleAsync();
+
+    private static IQueryable<PartResponse> SelectResponse(IQueryable<Part> parts) =>
+        parts.Select(p => new PartResponse(p.Id, p.Name, p.Code, p.Unit, p.QuantityOnHand, p.MinQuantity, p.SalePrice, p.IsActive));
+
+    private static IResult PartNotFound() => Problems.NotFound("Parça bulunamadı.");
+}

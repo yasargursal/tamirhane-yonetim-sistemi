@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (22 Aralık 2026):** İlk 3 adım (veritabanı, giriş ve dükkan ayrımı, müşteri/araç/iş emri API'si) tamamlandı. Sıradaki iş, aşağıdaki "Yol haritası" bölümünün 4. adımı. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. Henüz arayüz yok. Sıradaki iş, aşağıdaki "Yol haritası" bölümünün 5. adımı. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -150,10 +150,12 @@ SET quantity_on_hand = quantity_on_hand - @qty
 WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 ```
 
-  Etkilenen satır sayısı 0 ise "stok yetersiz" hatası dön (HTTP 409) ve transaction'ı geri al.
+  Etkilenen satır sayısı 0 ise "stok yetersiz" hatası dön (HTTP 409) ve transaction'ı geri al. Kodda bunu yalnızca `StockService` yapar, stok başka yerden değiştirilmez.
 
 **Veresiye**
 - Teslimde iş emrinin toplamı kadar `charge` yazılır. Ödeme alındıysa aynı transaction içinde `payment` de yazılır.
+- Yalnızca `ready` durumundaki iş emri teslim edilir. Tutarı sıfırsa `charge` yazılmaz.
+- Ödeme borçtan fazla olamaz. Aynı anda gelen ödemeler için müşteri satırı `FOR UPDATE` ile kilitlenir.
 - Müşterinin borcu, hareketlerinin toplamıdır. Bakiye ayrı bir alanda tutulmaz.
 - Kısmi ödeme mümkündür. Bir iş emri için ikinci kez `charge` yazılamaz (kısmi unique indeks: `where type = 'charge'`).
 
@@ -183,7 +185,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
    *Bitti sayılır:* bir dükkanın kullanıcısının diğerinin verisini göremediğini gösteren test geçiyor.
 3. **Müşteri, araç ve iş emri API'si.**
    *Bitti sayılır:* plakayla aracın geçmişi geliyor.
-4. **Stok ve veresiye.** Teslim, parça ekleme ve parçalı iş emrinin iptali de burada; şu an API bunları bilerek reddediyor.
+4. **Stok ve veresiye.**
    *Bitti sayılır:* son parçayı aynı anda isteyen iki istekten yalnızca biri başarılı oluyor ve bunu test kanıtlıyor.
 5. **Arayüz:** giriş, plaka arama, iş emri, stok ve borç ekranları. Telefonda denenir.
 6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında gerçek IP için forwarded headers ayarla, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır. Çerez anahtarlarını (Data Protection) kalıcı bir yerde sakla. **Bu noktada CV'ye yazılabilir.**
@@ -196,6 +198,8 @@ Bunlar 1. adımı engellemez. Yanında, cevap gelene kadar kullanılacak varsay�
 - KDV ayrı gösterilecek mi? *Varsayım:* fiyatlar KDV dahil girilir, ayrı hesap yapılmaz.
 - Parçanın alış fiyatı ve kârı takip edilecek mi? *Varsayım:* ilk sürümde hayır.
 - Stokta görünmeyen parça takılabilecek mi? *Varsayım:* hayır, önce stok girişi yapılır.
+- İş bitmeden kapora (ön ödeme) alınacak mı? *Varsayım:* hayır, ödeme teslimde veya sonrasında alınır.
+- Usta, müşteri ve araç bilgilerini düzeltebilecek mi? *Varsayım:* evet, şu an düzeltebiliyor.
 - Uygulamanın adı ne olacak?
 
 Bir dükkanla konuşma fırsatı çıkınca sorulacaklar:

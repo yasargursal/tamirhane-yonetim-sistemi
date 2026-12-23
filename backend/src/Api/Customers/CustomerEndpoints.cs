@@ -34,8 +34,7 @@ public static class CustomerEndpoints
         var customers = db.Customers.AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            // Türkçede I/ı ve İ/i ayrı harflerdir. Aramada hepsi "i" sayılır, "ışıl" yazınca "IŞIL" bulunur.
-            var name = search.Trim().Replace("İ", "i").Replace("I", "i").Replace("ı", "i").ToLowerInvariant();
+            var name = SearchText.Normalize(search);
             var phone = search.Replace(" ", "");
             customers = customers.Where(c =>
                 c.FullName.Replace("İ", "i").Replace("I", "i").Replace("ı", "i").ToLower().Contains(name)
