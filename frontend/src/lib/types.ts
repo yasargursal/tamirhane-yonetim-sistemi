@@ -70,6 +70,11 @@ export type VehicleHistory = {
 
 export type Customer = VehicleHistory['customer']
 
+export type CustomerDetail = Customer & {
+  vehicles: Omit<VehicleHistory['vehicle'], 'customerId'>[]
+  workOrders: WorkOrderSummary[]
+}
+
 export type Part = {
   id: string
   name: string

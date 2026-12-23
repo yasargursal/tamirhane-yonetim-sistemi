@@ -16,7 +16,13 @@ export function useChangeOrder(id: string, onDone?: () => void) {
     },
     // Hata sonrasında da yenilenir: başka biri iş emrini kapatmış veya parçayı kullanmış olabilir.
     onSettled: () => {
-      for (const key of ['work-orders', 'vehicle-history', 'parts', 'accounts'])
+      for (const key of [
+        'work-orders',
+        'vehicle-history',
+        'customers',
+        'parts',
+        'accounts',
+      ])
         queryClient.invalidateQueries({ queryKey: [key] })
     },
   })

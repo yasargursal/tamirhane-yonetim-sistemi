@@ -5,37 +5,40 @@ import { type Customer } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
 import { FormActions, TextAreaField, TextField } from '@/components/field'
 
+/** customer verilirse düzeltir, verilmezse yeni müşteri ekler. */
 export function CustomerForm({
   customer,
-  onClose,
+  onDone,
+  onCancel,
 }: {
-  customer: Customer
-  onClose: () => void
+  customer?: Customer
+  onDone: (customer: Customer) => void
+  onCancel: () => void
 }) {
-  const [fullName, setFullName] = useState(customer.fullName)
-  const [phone, setPhone] = useState(customer.phone ?? '')
-  const [note, setNote] = useState(customer.note ?? '')
+  const [fullName, setFullName] = useState(customer?.fullName ?? '')
+  const [phone, setPhone] = useState(customer?.phone ?? '')
+  const [note, setNote] = useState(customer?.note ?? '')
   const [showErrors, setShowErrors] = useState(false)
   const queryClient = useQueryClient()
 
   const save = useMutation({
     mutationFn: () =>
-      api<Customer>(`/customers/${customer.id}`, {
-        method: 'PUT',
+      api<Customer>(customer ? `/customers/${customer.id}` : '/customers', {
+        method: customer ? 'PUT' : 'POST',
         body: {
           fullName,
           phone: phone.trim() || null,
           note: note.trim() || null,
         },
       }),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       // Müşterinin adı bu ekranların hepsinde geçiyor.
       await Promise.all(
         ['customers', 'vehicle-history', 'work-orders', 'accounts'].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] })
         )
       )
-      onClose()
+      onDone(saved)
     },
   })
 
@@ -71,7 +74,7 @@ export function CustomerForm({
       <FormActions
         submitLabel='Kaydet'
         pending={save.isPending}
-        onCancel={onClose}
+        onCancel={onCancel}
       />
     </form>
   )

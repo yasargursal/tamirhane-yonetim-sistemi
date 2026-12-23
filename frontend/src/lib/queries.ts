@@ -4,6 +4,7 @@ import {
   type Account,
   type Assignee,
   type Customer,
+  type CustomerDetail,
   type Debtor,
   type Me,
   type Part,
@@ -76,11 +77,16 @@ export const partsQuery = (filter: {
 
 export const customersQuery = (search: string) =>
   queryOptions({
-    queryKey: ['customers', search],
+    queryKey: ['customers', 'list', search],
     queryFn: () =>
       api<Customer[]>(`/customers?search=${encodeURIComponent(search)}`),
-    enabled: search.length >= 2,
     placeholderData: keepPreviousData,
+  })
+
+export const customerQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['customers', 'detail', id],
+    queryFn: () => api<CustomerDetail>(`/customers/${encodeURIComponent(id)}`),
   })
 
 export const partQuery = (id: string) =>

@@ -12,27 +12,29 @@ type Vehicle = VehicleHistory['vehicle']
 
 /**
  * Müşteri ve aracı tek formda kaydeder. current verilirse var olan aracı düzeltir;
- * araç satıldıysa sahibi de buradan değişir.
+ * araç satıldıysa sahibi de buradan değişir. owner verilirse araç o müşteriye eklenir.
  */
 export function VehicleForm({
   plate: initialPlate,
   current,
+  owner: fixedOwner,
   submitLabel,
   onDone,
   onCancel,
 }: {
   plate: string
   current?: { vehicle: Vehicle; customer: Customer }
+  owner?: Customer
   submitLabel: string
   onDone?: (vehicle: Vehicle) => void
   onCancel?: () => void
 }) {
   const [plate, setPlate] = useState(formatPlate(initialPlate))
   const [kind, setKind] = useState<'new' | 'existing'>(
-    current ? 'existing' : 'new'
+    current || fixedOwner ? 'existing' : 'new'
   )
   const [customer, setCustomer] = useState<Customer | null>(
-    current?.customer ?? null
+    current?.customer ?? fixedOwner ?? null
   )
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
@@ -92,7 +94,7 @@ export function VehicleForm({
 
   return (
     <form onSubmit={submit} className='space-y-5' noValidate>
-      {current && (
+      {(current || fixedOwner) && (
         <TextField
           label='Plaka'
           value={plate}
@@ -102,20 +104,22 @@ export function VehicleForm({
           error={showErrors && !normalizePlate(plate) && 'Plakayı yaz.'}
         />
       )}
-      <ChoiceField
-        label={current ? 'Aracın sahibi' : 'Müşteri'}
-        choices={[
-          { value: 'new', label: 'Yeni müşteri' },
-          { value: 'existing', label: 'Kayıtlı müşteri' },
-        ]}
-        value={kind}
-        onChange={(value) => {
-          setKind(value)
-          setCustomer(null)
-          setShowErrors(false)
-        }}
-      />
-      {kind === 'new' ? (
+      {!fixedOwner && (
+        <ChoiceField
+          label={current ? 'Aracın sahibi' : 'Müşteri'}
+          choices={[
+            { value: 'new', label: 'Yeni müşteri' },
+            { value: 'existing', label: 'Kayıtlı müşteri' },
+          ]}
+          value={kind}
+          onChange={(value) => {
+            setKind(value)
+            setCustomer(null)
+            setShowErrors(false)
+          }}
+        />
+      )}
+      {fixedOwner ? null : kind === 'new' ? (
         <div className='grid gap-5 sm:grid-cols-2'>
           <TextField
             label='Ad soyad'
@@ -197,7 +201,10 @@ function CustomerPicker({
 }) {
   const [search, setSearch] = useState('')
   const term = useDeferredValue(search.trim())
-  const { data, error: loadError } = useQuery(customersQuery(term))
+  const { data, error: loadError } = useQuery({
+    ...customersQuery(term),
+    enabled: term.length >= 2,
+  })
   const customers = term.length >= 2 ? data : undefined
 
   return (

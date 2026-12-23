@@ -3,6 +3,7 @@ using Api.Auth;
 using Api.Common;
 using Api.Data;
 using Api.Data.Entities;
+using Api.WorkOrders;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Customers;
@@ -14,7 +15,8 @@ public record CustomerRequest(
 
 public record CustomerResponse(Guid Id, string FullName, string? Phone, string? Note);
 public record CustomerVehicle(Guid Id, string Plate, string? Brand, string? Model, int? Year);
-public record CustomerDetailResponse(Guid Id, string FullName, string? Phone, string? Note, List<CustomerVehicle> Vehicles);
+public record CustomerDetailResponse(
+    Guid Id, string FullName, string? Phone, string? Note, List<CustomerVehicle> Vehicles, List<WorkOrderSummary> WorkOrders);
 
 public static class CustomerEndpoints
 {
@@ -48,18 +50,28 @@ public static class CustomerEndpoints
             .ToListAsync();
     }
 
+    /// <summary>
+    /// Araçlar bugünkü sahibine, iş emirleri o günkü müşteriye göre gelir. Borç burada yoktur,
+    /// çünkü bu endpoint ustaya da açık; borç /account üzerinden okunur.
+    /// </summary>
     private static async Task<IResult> GetAsync(Guid id, AppDbContext db)
     {
-        var customer = await db.Customers
-            .Where(c => c.Id == id)
-            .Select(c => new CustomerDetailResponse(c.Id, c.FullName, c.Phone, c.Note,
-                db.Vehicles
-                    .Where(v => v.CustomerId == c.Id)
-                    .OrderBy(v => v.Plate)
-                    .Select(v => new CustomerVehicle(v.Id, v.Plate, v.Brand, v.Model, v.Year))
-                    .ToList()))
-            .SingleOrDefaultAsync();
-        return customer is null ? CustomerNotFound() : Results.Ok(customer);
+        var customer = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id);
+        if (customer is null) return CustomerNotFound();
+
+        var vehicles = await db.Vehicles
+            .Where(v => v.CustomerId == id)
+            .OrderBy(v => v.Plate)
+            .Select(v => new CustomerVehicle(v.Id, v.Plate, v.Brand, v.Model, v.Year))
+            .ToListAsync();
+        var workOrders = await db.WorkOrders
+            .Where(w => w.CustomerId == id)
+            .OrderByDescending(w => w.Number)
+            .SelectSummary(db)
+            .ToListAsync();
+
+        return Results.Ok(new CustomerDetailResponse(
+            customer.Id, customer.FullName, customer.Phone, customer.Note, vehicles, workOrders));
     }
 
     private static async Task<IResult> CreateAsync(CustomerRequest request, AppDbContext db, CurrentUser currentUser)

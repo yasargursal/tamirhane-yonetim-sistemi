@@ -77,7 +77,13 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
     <>
       <section className='flex flex-wrap items-center justify-between gap-3'>
         <div>
-          <p className='text-xl font-semibold'>{customer.fullName}</p>
+          <Link
+            to='/customers/$id'
+            params={{ id: customer.id }}
+            className='-my-2 inline-flex min-h-11 items-center text-xl font-semibold break-words underline-offset-4 hover:underline'
+          >
+            {customer.fullName}
+          </Link>
           {vehicleName && (
             <p className='text-muted-foreground'>{vehicleName}</p>
           )}
@@ -98,7 +104,7 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
       )}
       {editing === 'customer' && (
         <div className='rounded-xl border bg-card p-4 shadow-xs sm:p-5'>
-          <CustomerForm customer={customer} onClose={close} />
+          <CustomerForm customer={customer} onDone={close} onCancel={close} />
         </div>
       )}
       {editing === 'vehicle' && (
@@ -190,6 +196,7 @@ function NewWorkOrder({
       queryClient.setQueryData(['work-orders', order.id], order)
       queryClient.invalidateQueries({ queryKey: ['work-orders', 'open'] })
       queryClient.invalidateQueries({ queryKey: ['vehicle-history'] })
+      queryClient.invalidateQueries({ queryKey: ['customers'] })
       navigate({ to: '/work-orders/$id', params: { id: order.id } })
     },
   })

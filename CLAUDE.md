@@ -142,7 +142,8 @@ Kısıtlar ve indeksler:
 
 **İş emri**
 - Durumlar: `waiting`, `in_progress`, `ready`, `delivered`. Sohbette olmayan `cancelled` durumunu da öneriyorum, çünkü müşteri vazgeçebilir.
-- Araç satılıp sahibi değişebilir. Bu yüzden iş emri, o günkü müşteriyi kendi üzerinde de tutar.
+- Araç satılıp sahibi değişebilir. Bu yüzden iş emri, o günkü müşteriyi kendi üzerinde de tutar. Müşteri sayfasında araçlar bugünkü sahibine, iş emirleri o günkü müşteriye göre görünür.
+- `GET /api/customers/{id}` ustaya da açıktır, bu yüzden borç içermez. Ekran borcu `/account` üzerinden, yalnızca patron ve kasiyer için okur.
 - Parça adı ve fiyatı satıra kopyalanır. Parçanın fiyatı sonradan değişince eski iş emirleri değişmez.
 - Satır silinmez, `removed_at` doldurulur. Stok hareketleri satıra bağlı kaldığı için silmeye veritabanı da izin vermez. Toplam hesaplanırken kaldırılan satırlar atlanır.
 - Teslim edilen iş emrinin satırları kilitlenir.

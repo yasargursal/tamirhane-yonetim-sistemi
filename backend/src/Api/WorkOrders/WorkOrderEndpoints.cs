@@ -73,11 +73,7 @@ public static class WorkOrderEndpoints
         return Results.Ok(await workOrders
             .OrderByDescending(w => w.Number)
             .Take(MaxResults)
-            .Select(w => new WorkOrderSummary(
-                w.Id, w.Number, w.Status,
-                db.Vehicles.Single(v => v.Id == w.VehicleId).Plate,
-                db.Customers.Single(c => c.Id == w.CustomerId).FullName,
-                w.Complaint, w.CreatedAt))
+            .SelectSummary(db)
             .ToListAsync());
     }
 

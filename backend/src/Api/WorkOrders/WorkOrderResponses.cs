@@ -21,6 +21,13 @@ public record WorkOrderResponse(
 
 public static class WorkOrderQueries
 {
+    public static IQueryable<WorkOrderSummary> SelectSummary(this IQueryable<WorkOrder> workOrders, AppDbContext db) =>
+        workOrders.Select(w => new WorkOrderSummary(
+            w.Id, w.Number, w.Status,
+            db.Vehicles.Single(v => v.Id == w.VehicleId).Plate,
+            db.Customers.Single(c => c.Id == w.CustomerId).FullName,
+            w.Complaint, w.CreatedAt));
+
     public static IQueryable<WorkOrderResponse> SelectResponse(this IQueryable<WorkOrder> workOrders, AppDbContext db) =>
         workOrders.Select(w => new WorkOrderResponse(
             w.Id, w.Number, w.Status,

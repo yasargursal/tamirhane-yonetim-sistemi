@@ -15,6 +15,8 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedAccountsIndexRouteImport } from './routes/_authenticated/accounts.index'
 import { Route as AuthenticatedAccountsCustomerIdRouteImport } from './routes/_authenticated/accounts.$customerId'
+import { Route as AuthenticatedCustomersIndexRouteImport } from './routes/_authenticated/customers.index'
+import { Route as AuthenticatedCustomersIdRouteImport } from './routes/_authenticated/customers.$id'
 import { Route as AuthenticatedPartsIndexRouteImport } from './routes/_authenticated/parts.index'
 import { Route as AuthenticatedPartsIdRouteImport } from './routes/_authenticated/parts.$id'
 import { Route as AuthenticatedVehiclesPlateRouteImport } from './routes/_authenticated/vehicles.$plate'
@@ -51,6 +53,18 @@ const AuthenticatedAccountsCustomerIdRoute =
     path: '/accounts/$customerId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedCustomersIndexRoute =
+  AuthenticatedCustomersIndexRouteImport.update({
+    id: '/customers/',
+    path: '/customers/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCustomersIdRoute =
+  AuthenticatedCustomersIdRouteImport.update({
+    id: '/customers/$id',
+    path: '/customers/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedPartsIndexRoute = AuthenticatedPartsIndexRouteImport.update({
   id: '/parts/',
   path: '/parts/',
@@ -79,10 +93,12 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/users': typeof AuthenticatedUsersRoute
   '/accounts/$customerId': typeof AuthenticatedAccountsCustomerIdRoute
+  '/customers/$id': typeof AuthenticatedCustomersIdRoute
   '/parts/$id': typeof AuthenticatedPartsIdRoute
   '/vehicles/$plate': typeof AuthenticatedVehiclesPlateRoute
   '/work-orders/$id': typeof AuthenticatedWorkOrdersIdRoute
   '/accounts/': typeof AuthenticatedAccountsIndexRoute
+  '/customers/': typeof AuthenticatedCustomersIndexRoute
   '/parts/': typeof AuthenticatedPartsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -90,10 +106,12 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersRoute
   '/': typeof AuthenticatedIndexRoute
   '/accounts/$customerId': typeof AuthenticatedAccountsCustomerIdRoute
+  '/customers/$id': typeof AuthenticatedCustomersIdRoute
   '/parts/$id': typeof AuthenticatedPartsIdRoute
   '/vehicles/$plate': typeof AuthenticatedVehiclesPlateRoute
   '/work-orders/$id': typeof AuthenticatedWorkOrdersIdRoute
   '/accounts': typeof AuthenticatedAccountsIndexRoute
+  '/customers': typeof AuthenticatedCustomersIndexRoute
   '/parts': typeof AuthenticatedPartsIndexRoute
 }
 export interface FileRoutesById {
@@ -103,10 +121,12 @@ export interface FileRoutesById {
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/accounts/$customerId': typeof AuthenticatedAccountsCustomerIdRoute
+  '/_authenticated/customers/$id': typeof AuthenticatedCustomersIdRoute
   '/_authenticated/parts/$id': typeof AuthenticatedPartsIdRoute
   '/_authenticated/vehicles/$plate': typeof AuthenticatedVehiclesPlateRoute
   '/_authenticated/work-orders/$id': typeof AuthenticatedWorkOrdersIdRoute
   '/_authenticated/accounts/': typeof AuthenticatedAccountsIndexRoute
+  '/_authenticated/customers/': typeof AuthenticatedCustomersIndexRoute
   '/_authenticated/parts/': typeof AuthenticatedPartsIndexRoute
 }
 export interface FileRouteTypes {
@@ -116,10 +136,12 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/users'
     | '/accounts/$customerId'
+    | '/customers/$id'
     | '/parts/$id'
     | '/vehicles/$plate'
     | '/work-orders/$id'
     | '/accounts/'
+    | '/customers/'
     | '/parts/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -127,10 +149,12 @@ export interface FileRouteTypes {
     | '/users'
     | '/'
     | '/accounts/$customerId'
+    | '/customers/$id'
     | '/parts/$id'
     | '/vehicles/$plate'
     | '/work-orders/$id'
     | '/accounts'
+    | '/customers'
     | '/parts'
   id:
     | '__root__'
@@ -139,10 +163,12 @@ export interface FileRouteTypes {
     | '/_authenticated/users'
     | '/_authenticated/'
     | '/_authenticated/accounts/$customerId'
+    | '/_authenticated/customers/$id'
     | '/_authenticated/parts/$id'
     | '/_authenticated/vehicles/$plate'
     | '/_authenticated/work-orders/$id'
     | '/_authenticated/accounts/'
+    | '/_authenticated/customers/'
     | '/_authenticated/parts/'
   fileRoutesById: FileRoutesById
 }
@@ -195,6 +221,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountsCustomerIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/customers/': {
+      id: '/_authenticated/customers/'
+      path: '/customers'
+      fullPath: '/customers/'
+      preLoaderRoute: typeof AuthenticatedCustomersIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/customers/$id': {
+      id: '/_authenticated/customers/$id'
+      path: '/customers/$id'
+      fullPath: '/customers/$id'
+      preLoaderRoute: typeof AuthenticatedCustomersIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/parts/': {
       id: '/_authenticated/parts/'
       path: '/parts'
@@ -230,10 +270,12 @@ interface AuthenticatedRouteChildren {
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAccountsCustomerIdRoute: typeof AuthenticatedAccountsCustomerIdRoute
+  AuthenticatedCustomersIdRoute: typeof AuthenticatedCustomersIdRoute
   AuthenticatedPartsIdRoute: typeof AuthenticatedPartsIdRoute
   AuthenticatedVehiclesPlateRoute: typeof AuthenticatedVehiclesPlateRoute
   AuthenticatedWorkOrdersIdRoute: typeof AuthenticatedWorkOrdersIdRoute
   AuthenticatedAccountsIndexRoute: typeof AuthenticatedAccountsIndexRoute
+  AuthenticatedCustomersIndexRoute: typeof AuthenticatedCustomersIndexRoute
   AuthenticatedPartsIndexRoute: typeof AuthenticatedPartsIndexRoute
 }
 
@@ -241,10 +283,12 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAccountsCustomerIdRoute: AuthenticatedAccountsCustomerIdRoute,
+  AuthenticatedCustomersIdRoute: AuthenticatedCustomersIdRoute,
   AuthenticatedPartsIdRoute: AuthenticatedPartsIdRoute,
   AuthenticatedVehiclesPlateRoute: AuthenticatedVehiclesPlateRoute,
   AuthenticatedWorkOrdersIdRoute: AuthenticatedWorkOrdersIdRoute,
   AuthenticatedAccountsIndexRoute: AuthenticatedAccountsIndexRoute,
+  AuthenticatedCustomersIndexRoute: AuthenticatedCustomersIndexRoute,
   AuthenticatedPartsIndexRoute: AuthenticatedPartsIndexRoute,
 }
 

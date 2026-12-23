@@ -83,6 +83,14 @@ public class WorkOrderFlowTests(ApiFixture api)
         Assert.Equal([newCustomerId, oldCustomerId],
             history.GetProperty("workOrders").EnumerateArray().Select(w => w.GetProperty("customerId").GetGuid()));
 
+        // Müşteri sayfasında araç yeni sahibinde, eski iş emri eski sahibinde görünür.
+        var seller = await GetAsync(client, $"/api/customers/{oldCustomerId}");
+        Assert.Equal(0, seller.GetProperty("vehicles").GetArrayLength());
+        Assert.Equal("Bakım", Assert.Single(seller.GetProperty("workOrders").EnumerateArray()).GetProperty("complaint").GetString());
+        var buyer = await GetAsync(client, $"/api/customers/{newCustomerId}");
+        Assert.Equal(plate, Assert.Single(buyer.GetProperty("vehicles").EnumerateArray()).GetProperty("plate").GetString());
+        Assert.Equal("Fren", Assert.Single(buyer.GetProperty("workOrders").EnumerateArray()).GetProperty("complaint").GetString());
+
         // İş emrindeki telefon da o günkü müşterinin olmalı, yoksa yanlış kişi aranır.
         var oldCustomer = await GetAsync(client, $"/api/customers/{oldCustomerId}");
         await SendAsync(client, HttpMethod.Put, $"/api/customers/{oldCustomerId}",

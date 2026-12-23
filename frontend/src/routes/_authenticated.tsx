@@ -14,6 +14,7 @@ import {
 import {
   Boxes,
   CarFront,
+  ContactRound,
   ReceiptText,
   LogOut,
   Moon,
@@ -56,6 +57,12 @@ const sections = [
     label: 'Araçlar',
     icon: CarFront,
     match: ['/', '/vehicles', '/work-orders'],
+  },
+  {
+    to: '/customers',
+    label: 'Müşteriler',
+    icon: ContactRound,
+    match: ['/customers'],
   },
   { to: '/parts', label: 'Stok', icon: Boxes, match: ['/parts'] },
   {
