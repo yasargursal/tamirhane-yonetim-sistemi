@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adımın (arayüz) bütün ekranları bitti, geriye gerçek telefonda deneme kaldı. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. Sırada CV metni ve mülakat hazırlığı, sonra 7. adım var. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
