@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/lib/api'
+import { api, newIdempotencyKey } from '@/lib/api'
 import { formatMoney, parseNumber } from '@/lib/format'
 import { type Account, type PaymentMethod } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
@@ -16,11 +16,14 @@ function useAddTransaction(
   onDone: () => void
 ) {
   const queryClient = useQueryClient()
+  // Form açık kaldıkça aynı kalır: bağlantı kopup düğmeye yeniden basılırsa ödeme iki kez yazılmaz.
+  const [idempotencyKey] = useState(newIdempotencyKey)
   return useMutation({
     mutationFn: (body: unknown) =>
       api<Account>(`/customers/${customerId}/${path}`, {
         method: 'POST',
         body,
+        idempotencyKey,
       }),
     onSuccess: (account) => {
       queryClient.setQueryData(['accounts', 'detail', customerId], account)

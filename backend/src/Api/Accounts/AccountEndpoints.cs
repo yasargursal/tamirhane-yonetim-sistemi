@@ -3,6 +3,7 @@ using Api.Auth;
 using Api.Common;
 using Api.Data;
 using Api.Data.Entities;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Accounts;
@@ -27,6 +28,8 @@ public record AccountResponse(Guid CustomerId, string FullName, string? Phone, d
 
 public static class AccountEndpoints
 {
+    private const string IdempotencyHeader = "Idempotency-Key";
+
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api").RequireAuthorization(AuthSetup.CashierOrOwner);
@@ -52,8 +55,9 @@ public static class AccountEndpoints
     private static async Task<IResult> GetAccountAsync(Guid id, AppDbContext db) =>
         await ReadAsync(id, db) is { } account ? Results.Ok(account) : CustomerNotFound();
 
-    private static Task<IResult> AddPaymentAsync(Guid id, PaymentRequest request, AppDbContext db, CurrentUser currentUser) =>
-        AddTransactionAsync(id, db, currentUser, balance => request.Amount > balance
+    private static Task<IResult> AddPaymentAsync(
+        Guid id, PaymentRequest request, [FromHeader(Name = IdempotencyHeader)] Guid? key, AppDbContext db, CurrentUser currentUser) =>
+        AddTransactionAsync(id, key, db, currentUser, balance => request.Amount > balance
             ? Problems.Conflict($"Ödeme borçtan fazla olamaz. Güncel borç: {balance:0.00} TL")
             : null,
             new AccountTransaction
@@ -65,10 +69,10 @@ public static class AccountEndpoints
             });
 
     private static async Task<IResult> AddCorrectionAsync(
-        Guid id, AccountCorrectionRequest request, AppDbContext db, CurrentUser currentUser) =>
+        Guid id, AccountCorrectionRequest request, [FromHeader(Name = IdempotencyHeader)] Guid? key, AppDbContext db, CurrentUser currentUser) =>
         request.Amount == 0
             ? Problems.BadRequest("Düzeltme tutarı sıfır olamaz.")
-            : await AddTransactionAsync(id, db, currentUser, _ => null, new AccountTransaction
+            : await AddTransactionAsync(id, key, db, currentUser, _ => null, new AccountTransaction
             {
                 Type = AccountTransactionType.Correction,
                 Amount = request.Amount,
@@ -76,8 +80,10 @@ public static class AccountEndpoints
             });
 
     private static async Task<IResult> AddTransactionAsync(
-        Guid customerId, AppDbContext db, CurrentUser currentUser, Func<decimal, IResult?> check, AccountTransaction entry)
+        Guid customerId, Guid? key, AppDbContext db, CurrentUser currentUser, Func<decimal, IResult?> check, AccountTransaction entry)
     {
+        if (key is null) return Problems.BadRequest($"{IdempotencyHeader} başlığı zorunlu.");
+
         var shopId = currentUser.ShopId!.Value;
         await using var transaction = await db.Database.BeginTransactionAsync();
 
@@ -87,12 +93,25 @@ public static class AccountEndpoints
             .SingleOrDefaultAsync();
         if (customer is null) return CustomerNotFound();
 
+        // Yanıtı yolda kaybolan istek yeniden gönderilmiş olabilir. Bakiyeden önce bakılır: ilk ödeme borcu
+        // kapattıysa ikincisi "borçtan fazla" hatası değil, başarılı yanıt almalı.
+        var earlier = await db.AccountTransactions.AsNoTracking().SingleOrDefaultAsync(t => t.IdempotencyKey == key);
+        if (earlier is not null)
+        {
+            var sameRequest = earlier.CustomerId == customerId && earlier.Type == entry.Type
+                && earlier.Amount == entry.Amount && earlier.PaymentMethod == entry.PaymentMethod;
+            return sameRequest
+                ? Results.Ok(await ReadAsync(customerId, db))
+                : Problems.Conflict("Bu formdaki işlem daha önce kaydedildi. Hesap hareketlerine bak, gerekirse formu yeniden aç.");
+        }
+
         var balance = await db.AccountTransactions.Where(t => t.CustomerId == customerId).SumAsync(t => t.Amount);
         if (check(balance) is { } error) return error;
 
         entry.ShopId = shopId;
         entry.CustomerId = customerId;
         entry.UserId = currentUser.Id!.Value;
+        entry.IdempotencyKey = key;
         db.Add(entry);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();

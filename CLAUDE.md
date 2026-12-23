@@ -125,7 +125,7 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, removed_at? |
 | `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, is_active |
 | `stock_movements` | id, part_id, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), work_order_item_id?, user_id, note? |
-| `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`), amount, payment_method?, user_id, note? |
+| `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`), amount, payment_method?, user_id, note?, idempotency_key? |
 
 Kısıtlar ve indeksler:
 
@@ -133,7 +133,7 @@ Kısıtlar ve indeksler:
 - `work_orders`: `unique (shop_id, number)`; ayrıca `(shop_id, status)` ve `(shop_id, vehicle_id)` indeksleri.
 - `parts`: `check (quantity_on_hand >= 0)`.
 - `work_order_items`: `quantity > 0`. `part` satırında `part_id` dolu, `labor` satırında boş olmalı.
-- `account_transactions`: `(shop_id, customer_id)` indeksi. `charge` artı, `payment` eksi tutardır; `correction` iki yönde olabilir. `payment_method`: `cash`, `card`, `transfer`.
+- `account_transactions`: `(shop_id, customer_id)` indeksi, `unique (shop_id, idempotency_key)`. `charge` artı, `payment` eksi tutardır; `correction` iki yönde olabilir. `payment_method`: `cash`, `card`, `transfer`.
 
 ## İş kuralları
 
@@ -167,6 +167,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 - Yalnızca `ready` durumundaki iş emri teslim edilir. Tutarı sıfırsa `charge` yazılmaz.
 - Ödeme borçtan fazla olamaz. Aynı anda gelen ödemeler için müşteri satırı `FOR UPDATE` ile kilitlenir.
 - Müşterinin borcu, hareketlerinin toplamıdır. Bakiye ayrı bir alanda tutulmaz.
+- Ödeme ve hesap düzeltme isteği `Idempotency-Key` başlığı ister. Aynı anahtar ikinci kez gelirse yeni kayıt yazılmaz, güncel hesap döner. Anahtar aynı ama tutar farklıysa 409 döner.
 - Kısmi ödeme mümkündür. Bir iş emri için ikinci kez `charge` yazılamaz (kısmi unique indeks: `where type = 'charge'`).
 
 **Yetki**

@@ -10,9 +10,10 @@ public static class TestHelpers
         await client.GetFromJsonAsync<JsonElement>(url);
 
     public static async Task<JsonElement> SendAsync(
-        HttpClient client, HttpMethod method, string url, object? body, HttpStatusCode expected = HttpStatusCode.OK)
+        HttpClient client, HttpMethod method, string url, object? body, HttpStatusCode expected = HttpStatusCode.OK, Guid? key = null)
     {
         using var request = new HttpRequestMessage(method, url);
+        request.Headers.Add("Idempotency-Key", (key ?? Guid.NewGuid()).ToString());
         if (body is not null) request.Content = JsonContent.Create(body);
         using var response = await client.SendAsync(request);
         var text = await response.Content.ReadAsStringAsync();

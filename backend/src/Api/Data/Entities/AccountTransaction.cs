@@ -15,4 +15,7 @@ public class AccountTransaction : ShopEntity
     public PaymentMethod? PaymentMethod { get; set; }
     public Guid UserId { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>Formun ürettiği tek seferlik anahtar. Aynı istek iki kez gelirse ikinci kayıt yazılmaz.</summary>
+    public Guid? IdempotencyKey { get; set; }
 }

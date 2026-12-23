@@ -43,6 +43,10 @@ namespace Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("customer_id");
 
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
                     b.Property<string>("Note")
                         .HasColumnType("text")
                         .HasColumnName("note");
@@ -81,6 +85,10 @@ namespace Api.Data.Migrations
 
                     b.HasIndex("ShopId", "CustomerId")
                         .HasDatabaseName("ix_account_transactions_shop_id_customer_id");
+
+                    b.HasIndex("ShopId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_account_transactions_shop_id_idempotency_key");
 
                     b.HasIndex("ShopId", "UserId")
                         .HasDatabaseName("ix_account_transactions_shop_id_user_id");

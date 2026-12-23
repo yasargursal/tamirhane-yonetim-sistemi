@@ -134,6 +134,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             BelongsTo<AccountTransaction, User>(e, x => new { x.ShopId, x.UserId });
             // Kısmi unique indeks: bir iş emri en fazla bir kez borç yazabilir, ödemeler sınırsızdır.
             e.HasIndex(x => x.WorkOrderId).IsUnique().HasFilter("type = 'charge'");
+            // Teslimde yazılan kayıtlarda anahtar boştur, PostgreSQL boş değerleri birbirinin aynısı saymaz.
+            e.HasIndex(x => new { x.ShopId, x.IdempotencyKey }).IsUnique();
             e.ToTable(t =>
             {
                 // İşareti ve türü birlikte denetler.

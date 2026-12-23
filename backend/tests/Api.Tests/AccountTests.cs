@@ -48,10 +48,65 @@ public class AccountTests(ApiFixture api)
         await SendAsync(client, HttpMethod.Post, $"{url}/delivery", new { });
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
-            client.PostAsJsonAsync($"/api/customers/{customerId}/payments", new { amount = 600, method = "cash" })));
+            PayAsync(client, customerId, 600, Guid.NewGuid())));
 
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
         await AssertBalanceAsync(client, customerId, 400);
+    }
+
+    [Fact]
+    public async Task Same_payment_sent_many_times_is_recorded_once()
+    {
+        var client = await api.LoginAsync("kasiyer");
+        var (url, customerId) = await CreateReadyOrderAsync(client, 1000);
+        await SendAsync(client, HttpMethod.Post, $"{url}/delivery", new { });
+
+        var key = Guid.NewGuid();
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => PayAsync(client, customerId, 200, key)));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        await AssertBalanceAsync(client, customerId, 800);
+
+        // Aynı tutarda ama yeni formdan gelen ödeme ayrı bir ödemedir.
+        Assert.Equal(HttpStatusCode.OK, (await PayAsync(client, customerId, 200, Guid.NewGuid())).StatusCode);
+        await AssertBalanceAsync(client, customerId, 600);
+    }
+
+    [Fact]
+    public async Task Repeating_the_payment_that_closed_the_debt_succeeds()
+    {
+        var client = await api.LoginAsync("kasiyer");
+        var (url, customerId) = await CreateReadyOrderAsync(client, 1000);
+        await SendAsync(client, HttpMethod.Post, $"{url}/delivery", new { });
+
+        var key = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.OK, (await PayAsync(client, customerId, 1000, key)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PayAsync(client, customerId, 1000, key)).StatusCode);
+        await AssertBalanceAsync(client, customerId, 0);
+    }
+
+    [Fact]
+    public async Task Used_key_with_another_amount_or_without_key_is_rejected()
+    {
+        var client = await api.LoginAsync("kasiyer");
+        var (url, customerId) = await CreateReadyOrderAsync(client, 1000);
+        await SendAsync(client, HttpMethod.Post, $"{url}/delivery", new { });
+
+        var key = Guid.NewGuid();
+        await PayAsync(client, customerId, 200, key);
+        Assert.Equal(HttpStatusCode.Conflict, (await PayAsync(client, customerId, 300, key)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(client, customerId, 300, null)).StatusCode);
+        await AssertBalanceAsync(client, customerId, 800);
+    }
+
+    private static async Task<HttpResponseMessage> PayAsync(HttpClient client, Guid customerId, decimal amount, Guid? key)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/customers/{customerId}/payments")
+        {
+            Content = JsonContent.Create(new { amount, method = "cash" }),
+        };
+        if (key is not null) request.Headers.Add("Idempotency-Key", key.ToString());
+        return await client.SendAsync(request);
     }
 
     [Fact]
