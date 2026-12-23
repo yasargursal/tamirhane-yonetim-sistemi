@@ -143,6 +143,22 @@ public class WorkOrderFlowTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Order_knows_the_previous_odometer_and_a_lower_value_is_allowed()
+    {
+        var client = await api.LoginAsync("usta");
+        var (vehicleId, _, _) = await CreateVehicleAsync(client);
+        Task<JsonElement> OpenAsync(int? odometerKm) => SendAsync(client, HttpMethod.Post, "/api/work-orders",
+            new { vehicleId, complaint = "Bakım", odometerKm }, HttpStatusCode.Created);
+
+        Assert.Equal(JsonValueKind.Null, (await OpenAsync(120_000)).GetProperty("previousOdometerKm").ValueKind);
+        await OpenAsync(null); // kilometresi yazılmamış iş emri atlanır
+        var third = await OpenAsync(12_000);
+
+        Assert.Equal(120_000, third.GetProperty("previousOdometerKm").GetInt32());
+        Assert.Equal(12_000, third.GetProperty("odometerKm").GetInt32()); // yalnızca uyarılır, engellenmez
+    }
+
+    [Fact]
     public async Task Delivered_order_is_locked()
     {
         var client = await api.LoginAsync("patron");

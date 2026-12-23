@@ -150,6 +150,7 @@ Kısıtlar ve indeksler:
 - `waiting`, `in_progress` ve `ready` arasında serbestçe geçilir. `delivered` ve `cancelled` son durumdur, iş emri bir daha değişmez.
 - İş emrini değiştiren her işlem önce satırı `FOR UPDATE` ile kilitler (`ChangeOpenOrderAsync`).
 - Her durum değişikliği `work_order_status_changes` tablosuna yazılır (`ChangeOpenOrderAsync` içinde, tek yerden). Kayıtlar değiştirilmez ve silinmez.
+- Kilometre önceki kayıttan düşükse ekran uyarır ve onay ister, API engellemez.
 - Şikayet (`complaint`) müşterinin sözü, arıza tespiti (`diagnosis`) ustanın bulduğudur.
 - Satır tutarı kuruşa yuvarlanır, toplam yuvarlanmış tutarlardan hesaplanır.
 

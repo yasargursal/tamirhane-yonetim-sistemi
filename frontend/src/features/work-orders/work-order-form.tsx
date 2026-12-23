@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { parseNumber } from '@/lib/format'
+import { formatNumber, parseNumber } from '@/lib/format'
 import { assigneesQuery } from '@/lib/queries'
 import { type WorkOrder } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
@@ -18,9 +18,15 @@ export type WorkOrderValues = {
   assignedUserId: string | null
 }
 
+/** Uyarı çıkınca altındaki düğme telefonda alt menünün arkasında kalmasın. */
+function scrollToCenter(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: 'center' })
+}
+
 /** Hem yeni iş emri açarken hem de bilgileri düzeltirken kullanılır. */
 export function WorkOrderForm({
   initial,
+  previousOdometerKm,
   focusDiagnosis = false,
   submitLabel,
   pending,
@@ -29,6 +35,8 @@ export function WorkOrderForm({
   onCancel,
 }: {
   initial?: WorkOrder
+  /** Aracın bundan önceki son kilometresi. */
+  previousOdometerKm: number | null
   focusDiagnosis?: boolean
   submitLabel: string
   pending: boolean
@@ -44,12 +52,21 @@ export function WorkOrderForm({
   const [assignedUserId, setAssignedUserId] = useState(
     initial?.assignedUserId ?? ''
   )
+  // Uyarı gösterilen kilometre. Kullanıcı aynı sayıyla ikinci kez kaydederse onaylamış sayılır.
+  const [warnedKm, setWarnedKm] = useState<number | null>(null)
   const [showErrors, setShowErrors] = useState(false)
   const { data: assignees = [] } = useQuery(assigneesQuery)
 
   const odometerKm = odometer.trim() === '' ? null : parseNumber(odometer, 0)
   const odometerInvalid =
     odometer.trim() !== '' && (odometerKm === null || odometerKm > 9_999_999)
+  // Engellenmez: önceki kayıt yanlış olabilir veya gösterge değişmiş olabilir.
+  const odometerIsLow =
+    odometerKm !== null &&
+    previousOdometerKm !== null &&
+    odometerKm < previousOdometerKm &&
+    odometerKm !== initial?.odometerKm
+  const showWarning = odometerIsLow && warnedKm === odometerKm
   // İşi yapan kişi sonradan ayrılmışsa listede olmaz, yine de seçili görünmeli.
   const missingAssignee =
     initial?.assignedUserId &&
@@ -59,6 +76,7 @@ export function WorkOrderForm({
     event.preventDefault()
     setShowErrors(true)
     if (!complaint.trim() || odometerInvalid) return
+    if (odometerIsLow && !showWarning) return setWarnedKm(odometerKm)
     onSubmit({
       complaint,
       diagnosis: diagnosis.trim() || null,
@@ -120,9 +138,20 @@ export function WorkOrderForm({
           ))}
         </SelectField>
       </div>
+      {showWarning && (
+        <p
+          ref={scrollToCenter}
+          role='alert'
+          className='rounded-lg border border-in-progress/40 bg-in-progress/10 p-3'
+        >
+          Bu aracın önceki kaydında {formatNumber(previousOdometerKm!)} km
+          yazıyor, sen {formatNumber(odometerKm!)} km yazdın. Doğruysa yine de
+          kaydedebilirsin.
+        </p>
+      )}
       {error && <ErrorMessage>{error.message}</ErrorMessage>}
       <FormActions
-        submitLabel={submitLabel}
+        submitLabel={showWarning ? 'Yine de kaydet' : submitLabel}
         pending={pending}
         onCancel={onCancel}
       />

@@ -13,7 +13,7 @@ public record WorkOrderItemResponse(Guid Id, WorkOrderItemType Type, string Desc
 
 public record WorkOrderResponse(
     Guid Id, int Number, WorkOrderStatus Status, Guid VehicleId, string Plate, Guid CustomerId, string CustomerName, string? CustomerPhone,
-    Guid? AssignedUserId, string? AssignedUserName, string Complaint, string? Diagnosis, int? OdometerKm,
+    Guid? AssignedUserId, string? AssignedUserName, string Complaint, string? Diagnosis, int? OdometerKm, int? PreviousOdometerKm,
     DateTimeOffset CreatedAt, DateTimeOffset? DeliveredAt, List<WorkOrderItemResponse> Items)
 {
     public decimal Total => Items.Sum(i => i.Total);
@@ -28,7 +28,14 @@ public static class WorkOrderQueries
             w.CustomerId, db.Customers.Single(c => c.Id == w.CustomerId).FullName,
             db.Customers.Single(c => c.Id == w.CustomerId).Phone,
             w.AssignedUserId, db.Users.Where(u => u.Id == w.AssignedUserId).Select(u => u.FullName).SingleOrDefault(),
-            w.Complaint, w.Diagnosis, w.OdometerKm, w.CreatedAt, w.DeliveredAt,
+            w.Complaint, w.Diagnosis, w.OdometerKm,
+            // Aynı aracın bundan önceki son kilometresi. Ekran, daha düşük yazılırsa uyarır.
+            db.WorkOrders
+                .Where(o => o.VehicleId == w.VehicleId && o.Number < w.Number && o.OdometerKm != null)
+                .OrderByDescending(o => o.Number)
+                .Select(o => o.OdometerKm)
+                .FirstOrDefault(),
+            w.CreatedAt, w.DeliveredAt,
             db.WorkOrderItems
                 .Where(i => i.WorkOrderId == w.Id && i.RemovedAt == null)
                 .OrderBy(i => i.CreatedAt).ThenBy(i => i.Id)

@@ -30,6 +30,7 @@ export type WorkOrder = WorkOrderSummary & {
   assignedUserId: string | null
   assignedUserName: string | null
   odometerKm: number | null
+  previousOdometerKm: number | null
   deliveredAt: string | null
   items: {
     id: string

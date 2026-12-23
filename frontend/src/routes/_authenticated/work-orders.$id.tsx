@@ -111,6 +111,7 @@ function OrderHeader({ order, open }: { order: WorkOrder; open: boolean }) {
     return (
       <WorkOrderForm
         initial={order}
+        previousOdometerKm={order.previousOdometerKm}
         focusDiagnosis={editing === 'diagnosis'}
         submitLabel='Kaydet'
         pending={update.isPending}

@@ -121,7 +121,13 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
       )}
       {editing === null && (
         <>
-          <NewWorkOrder vehicleId={vehicle.id} />
+          <NewWorkOrder
+            vehicleId={vehicle.id}
+            // İş emirleri yeniden eskiye sıralı gelir.
+            previousOdometerKm={
+              workOrders.find((o) => o.odometerKm !== null)?.odometerKm ?? null
+            }
+          />
           <div className='flex gap-3'>
             <Button
               variant='outline'
@@ -164,7 +170,13 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
   )
 }
 
-function NewWorkOrder({ vehicleId }: { vehicleId: string }) {
+function NewWorkOrder({
+  vehicleId,
+  previousOdometerKm,
+}: {
+  vehicleId: string
+  previousOdometerKm: number | null
+}) {
   const [creating, setCreating] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -184,6 +196,7 @@ function NewWorkOrder({ vehicleId }: { vehicleId: string }) {
 
   return creating ? (
     <WorkOrderForm
+      previousOdometerKm={previousOdometerKm}
       submitLabel='İş emrini aç'
       pending={create.isPending}
       error={create.error}
