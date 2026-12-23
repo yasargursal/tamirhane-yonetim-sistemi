@@ -1,26 +1,50 @@
 import { useDeferredValue, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { formatPlate, normalizePlate } from '@/lib/format'
 import { customersQuery } from '@/lib/queries'
-import { type Customer } from '@/lib/types'
+import { type Customer, type VehicleHistory } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/error-message'
 import { ChoiceField, FormActions, TextField } from '@/components/field'
 
-/** Kayıtsız plaka için müşteri ve aracı tek formda ekler. */
-export function NewVehicleForm({ plate }: { plate: string }) {
-  const [kind, setKind] = useState<'new' | 'existing'>('new')
-  const [customer, setCustomer] = useState<Customer | null>(null)
+type Vehicle = VehicleHistory['vehicle']
+
+/**
+ * Müşteri ve aracı tek formda kaydeder. current verilirse var olan aracı düzeltir;
+ * araç satıldıysa sahibi de buradan değişir.
+ */
+export function VehicleForm({
+  plate: initialPlate,
+  current,
+  submitLabel,
+  onDone,
+  onCancel,
+}: {
+  plate: string
+  current?: { vehicle: Vehicle; customer: Customer }
+  submitLabel: string
+  onDone?: (vehicle: Vehicle) => void
+  onCancel?: () => void
+}) {
+  const [plate, setPlate] = useState(formatPlate(initialPlate))
+  const [kind, setKind] = useState<'new' | 'existing'>(
+    current ? 'existing' : 'new'
+  )
+  const [customer, setCustomer] = useState<Customer | null>(
+    current?.customer ?? null
+  )
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
-  const [brand, setBrand] = useState('')
-  const [model, setModel] = useState('')
-  const [year, setYear] = useState('')
+  const [brand, setBrand] = useState(current?.vehicle.brand ?? '')
+  const [model, setModel] = useState(current?.vehicle.model ?? '')
+  const [year, setYear] = useState(current?.vehicle.year?.toString() ?? '')
   const [showErrors, setShowErrors] = useState(false)
   const queryClient = useQueryClient()
 
   const validYear =
     year === '' || (/^\d{4}$/.test(year) && +year >= 1900 && +year <= 2100)
+  const ownerChanges = current && customer?.id !== current.customer.id
 
   const save = useMutation({
     mutationFn: async () => {
@@ -28,48 +52,58 @@ export function NewVehicleForm({ plate }: { plate: string }) {
       if (!owner) {
         owner = await api<Customer>('/customers', {
           method: 'POST',
-          body: { fullName, phone: phone || null },
+          body: { fullName, phone: phone.trim() || null },
         })
         // Araç kaydı hata verip yeniden denenirse aynı müşteri ikinci kez eklenmesin.
         setCustomer(owner)
         setKind('existing')
       }
-      await api('/vehicles', {
-        method: 'POST',
-        body: {
-          customerId: owner.id,
-          plate,
-          brand: brand || null,
-          model: model || null,
-          year: year ? Number(year) : null,
-        },
-      })
+      return api<Vehicle>(
+        current ? `/vehicles/${current.vehicle.id}` : '/vehicles',
+        {
+          method: current ? 'PUT' : 'POST',
+          body: {
+            customerId: owner.id,
+            plate: normalizePlate(plate),
+            brand: brand.trim() || null,
+            model: model.trim() || null,
+            year: year ? Number(year) : null,
+          },
+        }
+      )
     },
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['customers'] }),
-        queryClient.invalidateQueries({ queryKey: ['vehicle-history'] }),
-      ]),
+    onSuccess: async (vehicle) => {
+      await Promise.all(
+        ['customers', 'vehicle-history', 'work-orders'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] })
+        )
+      )
+      onDone?.(vehicle)
+    },
   })
 
   function submit(event: FormEvent) {
     event.preventDefault()
     setShowErrors(true)
-    if (!validYear || (kind === 'existing' ? !customer : !fullName.trim()))
-      return
+    const hasCustomer = kind === 'existing' ? customer : fullName.trim()
+    if (!validYear || !normalizePlate(plate) || !hasCustomer) return
     save.mutate()
   }
 
   return (
     <form onSubmit={submit} className='space-y-5' noValidate>
-      <div>
-        <h2 className='text-lg font-semibold'>Bu plaka kayıtlı değil</h2>
-        <p className='text-muted-foreground'>
-          Plaka doğruysa aracı kaydet, sonra iş emrini aç.
-        </p>
-      </div>
+      {current && (
+        <TextField
+          label='Plaka'
+          value={plate}
+          onChange={(e) => setPlate(e.target.value)}
+          maxLength={20}
+          autoCapitalize='characters'
+          error={showErrors && !normalizePlate(plate) && 'Plakayı yaz.'}
+        />
+      )}
       <ChoiceField
-        label='Müşteri'
+        label={current ? 'Aracın sahibi' : 'Müşteri'}
         choices={[
           { value: 'new', label: 'Yeni müşteri' },
           { value: 'existing', label: 'Kayıtlı müşteri' },
@@ -116,6 +150,12 @@ export function NewVehicleForm({ plate }: { plate: string }) {
           error={showErrors && 'Listeden bir müşteri seç.'}
         />
       )}
+      {ownerChanges && (
+        <p className='text-sm text-muted-foreground'>
+          Araç yeni sahibine geçer. Şimdiye kadar açılan iş emirleri ve borçlar{' '}
+          {current.customer.fullName} adına kalır.
+        </p>
+      )}
       <div className='grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3'>
         <TextField
           label='Marka'
@@ -139,7 +179,11 @@ export function NewVehicleForm({ plate }: { plate: string }) {
         />
       </div>
       {save.error && <ErrorMessage>{save.error.message}</ErrorMessage>}
-      <FormActions submitLabel='Aracı kaydet' pending={save.isPending} />
+      <FormActions
+        submitLabel={submitLabel}
+        pending={save.isPending}
+        onCancel={onCancel}
+      />
     </form>
   )
 }

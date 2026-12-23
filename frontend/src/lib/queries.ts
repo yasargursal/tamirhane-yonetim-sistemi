@@ -8,6 +8,7 @@ import {
   type Me,
   type Part,
   type StockMovement,
+  type User,
   type VehicleHistory,
   type WorkOrder,
   type WorkOrderSummary,
@@ -96,3 +97,8 @@ export const accountQuery = (customerId: string) =>
     queryFn: () =>
       api<Account>(`/customers/${encodeURIComponent(customerId)}/account`),
   })
+
+export const usersQuery = queryOptions({
+  queryKey: ['users'],
+  queryFn: () => api<User[]>('/users'),
+})

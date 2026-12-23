@@ -14,9 +14,10 @@ import './styles/index.css'
 /** Oturum başka bir ekrandayken düşerse giriş ekranına dön. */
 function handleSessionEnd(error: Error) {
   if (!(error instanceof ApiError) || error.status !== 401) return
-  if (router.state.location.pathname === '/sign-in') return // hatalı şifre de 401'dir
-  queryClient.removeQueries({ queryKey: ['me'] })
-  router.invalidate()
+  const { pathname, href } = router.state.location
+  if (pathname === '/sign-in') return // hatalı şifre de 401'dir
+  // Eski veriler burada silinmez, açık ekran hâlâ kullanıyor. Yeni girişte hepsi temizlenir.
+  router.navigate({ to: '/sign-in', search: { redirect: href } })
 }
 
 const queryClient = new QueryClient({

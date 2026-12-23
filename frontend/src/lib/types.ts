@@ -104,3 +104,11 @@ export type AccountTransaction = {
 }
 
 export type Account = Debtor & { transactions: AccountTransaction[] }
+
+export type User = {
+  id: string
+  fullName: string
+  username: string
+  role: UserRole
+  isActive: boolean
+}

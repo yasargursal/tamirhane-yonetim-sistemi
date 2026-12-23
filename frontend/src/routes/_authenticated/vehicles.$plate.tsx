@@ -6,7 +6,7 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Phone } from 'lucide-react'
+import { ArrowLeft, Pencil, Phone } from 'lucide-react'
 import { ApiError, api } from '@/lib/api'
 import { formatDate, formatMoney, formatNumber } from '@/lib/format'
 import { meQuery, vehicleHistoryQuery } from '@/lib/queries'
@@ -16,7 +16,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
 import { Plate } from '@/components/plate'
 import { StatusBadge } from '@/components/status-badge'
-import { NewVehicleForm } from '@/features/vehicles/new-vehicle-form'
+import { CustomerForm } from '@/features/customers/customer-form'
+import { VehicleForm } from '@/features/vehicles/vehicle-form'
 import {
   WorkOrderForm,
   type WorkOrderValues,
@@ -45,7 +46,15 @@ function VehiclePage() {
       {data ? (
         <History {...data} />
       ) : error instanceof ApiError && error.status === 404 ? (
-        <NewVehicleForm key={plate} plate={plate} />
+        <section className='space-y-5'>
+          <div>
+            <h2 className='text-lg font-semibold'>Bu plaka kayıtlı değil</h2>
+            <p className='text-muted-foreground'>
+              Plaka doğruysa aracı kaydet, sonra iş emrini aç.
+            </p>
+          </div>
+          <VehicleForm key={plate} plate={plate} submitLabel='Aracı kaydet' />
+        </section>
       ) : error ? (
         <LoadError error={error} onRetry={refetch} />
       ) : (
@@ -57,6 +66,9 @@ function VehiclePage() {
 
 function History({ vehicle, customer, workOrders }: VehicleHistory) {
   const { data: me } = useSuspenseQuery(meQuery)
+  const [editing, setEditing] = useState<'customer' | 'vehicle' | null>(null)
+  const navigate = useNavigate()
+  const close = () => setEditing(null)
   const vehicleName = [vehicle.brand, vehicle.model, vehicle.year]
     .filter(Boolean)
     .join(' ')
@@ -87,7 +99,55 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
           </Button>
         )}
       </section>
-      <NewWorkOrder vehicleId={vehicle.id} />
+      {customer.note && (
+        <p className='break-words whitespace-pre-line'>{customer.note}</p>
+      )}
+      {editing === 'customer' && (
+        <div className='rounded-lg border bg-card p-4'>
+          <CustomerForm customer={customer} onClose={close} />
+        </div>
+      )}
+      {editing === 'vehicle' && (
+        <div className='rounded-lg border bg-card p-4'>
+          <VehicleForm
+            plate={vehicle.plate}
+            current={{ vehicle, customer }}
+            submitLabel='Kaydet'
+            onDone={(saved) => {
+              close()
+              navigate({
+                to: '/vehicles/$plate',
+                params: { plate: saved.plate },
+                replace: true,
+              })
+            }}
+            onCancel={close}
+          />
+        </div>
+      )}
+      {editing === null && (
+        <>
+          <NewWorkOrder vehicleId={vehicle.id} />
+          <div className='flex gap-3'>
+            <Button
+              variant='outline'
+              className='h-11 grow bg-card sm:grow-0'
+              onClick={() => setEditing('customer')}
+            >
+              <Pencil />
+              Müşteriyi düzelt
+            </Button>
+            <Button
+              variant='outline'
+              className='h-11 grow bg-card sm:grow-0'
+              onClick={() => setEditing('vehicle')}
+            >
+              <Pencil />
+              Aracı düzelt
+            </Button>
+          </div>
+        </>
+      )}
       <section className='space-y-3'>
         <h2 className='text-lg font-semibold'>Yapılan işler</h2>
         {workOrders.length === 0 && (

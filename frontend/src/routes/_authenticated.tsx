@@ -11,10 +11,10 @@ import {
   useLocation,
   useNavigate,
 } from '@tanstack/react-router'
-import { LogOut, UserRound } from 'lucide-react'
+import { LogOut, UserRound, Users } from 'lucide-react'
 import { ApiError, api } from '@/lib/api'
 import { meQuery } from '@/lib/queries'
-import { type UserRole } from '@/lib/types'
+import { roleNames } from '@/lib/roles'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -38,12 +38,6 @@ export const Route = createFileRoute('/_authenticated')({
   },
   component: Layout,
 })
-
-const roleNames: Record<UserRole, string> = {
-  owner: 'Patron',
-  cashier: 'Kasiyer',
-  mechanic: 'Usta',
-}
 
 const sections = [
   { to: '/', label: 'Araçlar', match: ['/', '/vehicles', '/work-orders'] },
@@ -83,6 +77,14 @@ function Layout() {
                 {roleNames[me.role]}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {me.role === 'owner' && (
+                <DropdownMenuItem asChild className='h-11 text-base'>
+                  <Link to='/users'>
+                    <Users />
+                    Kullanıcılar
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 className='h-11 text-base'
                 onSelect={() => logout.mutate()}
