@@ -119,6 +119,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             BelongsTo<StockMovement, WorkOrderItem>(e, x => new { x.ShopId, x.WorkOrderItemId });
             BelongsTo<StockMovement, User>(e, x => new { x.ShopId, x.UserId });
             e.Property(x => x.QuantityChange).HasPrecision(12, 3);
+            e.HasIndex(x => new { x.ShopId, x.IdempotencyKey }).IsUnique();
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_stock_movements_quantity_change", "quantity_change <> 0");

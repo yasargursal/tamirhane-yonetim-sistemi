@@ -12,4 +12,7 @@ public class StockMovement : ShopEntity
     public Guid? WorkOrderItemId { get; set; }
     public Guid UserId { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>Formun ürettiği tek seferlik anahtar. İş emrinden gelen hareketlerde boştur.</summary>
+    public Guid? IdempotencyKey { get; set; }
 }

@@ -124,7 +124,7 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `work_orders` | id, number, customer_id, vehicle_id, assigned_user_id?, status, complaint, odometer_km?, delivered_at? |
 | `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, removed_at? |
 | `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, is_active |
-| `stock_movements` | id, part_id, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), work_order_item_id?, user_id, note? |
+| `stock_movements` | id, part_id, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), work_order_item_id?, user_id, note?, idempotency_key? |
 | `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`), amount, payment_method?, user_id, note?, idempotency_key? |
 
 Kısıtlar ve indeksler:
@@ -132,6 +132,7 @@ Kısıtlar ve indeksler:
 - `vehicles`: `unique (shop_id, plate)`. Plaka boşluksuz ve büyük harfle saklanır (`34ABC123`), ekranda boşluklu gösterilir.
 - `work_orders`: `unique (shop_id, number)`; ayrıca `(shop_id, status)` ve `(shop_id, vehicle_id)` indeksleri.
 - `parts`: `check (quantity_on_hand >= 0)`.
+- `stock_movements`: `unique (shop_id, idempotency_key)`.
 - `work_order_items`: `quantity > 0`. `part` satırında `part_id` dolu, `labor` satırında boş olmalı.
 - `account_transactions`: `(shop_id, customer_id)` indeksi, `unique (shop_id, idempotency_key)`. `charge` artı, `payment` eksi tutardır; `correction` iki yönde olabilir. `payment_method`: `cash`, `card`, `transfer`.
 
@@ -152,6 +153,7 @@ Kısıtlar ve indeksler:
 - Parça iş emrine eklenince stok düşer, satır kaldırılınca veya iş emri iptal edilince geri gelir.
 - Parça silinmez. Patron "Parçayı kaldır" düğmesiyle `is_active` alanını kapatır ve istediğinde geri getirir.
 - `quantity_on_hand` yalnızca bir `stock_movements` kaydıyla aynı transaction içinde değişir. Hareketler silinmez, hatalar ters kayıtla düzeltilir.
+- Stok girişi ve düzeltme isteği de ödeme gibi `Idempotency-Key` ister (`Common/Idempotency.cs`).
 - İki kişi son parçayı aynı anda kullanabilir. Önce okuyup sonra yazmak yerine tek sorgu kullan:
 
 ```sql

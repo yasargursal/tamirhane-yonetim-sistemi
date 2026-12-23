@@ -253,6 +253,10 @@ namespace Api.Data.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
                     b.Property<string>("Note")
                         .HasColumnType("text")
                         .HasColumnName("note");
@@ -288,6 +292,10 @@ namespace Api.Data.Migrations
 
                     b.HasAlternateKey("ShopId", "Id")
                         .HasName("ak_stock_movements_shop_id_id");
+
+                    b.HasIndex("ShopId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_movements_shop_id_idempotency_key");
 
                     b.HasIndex("ShopId", "PartId")
                         .HasDatabaseName("ix_stock_movements_shop_id_part_id");

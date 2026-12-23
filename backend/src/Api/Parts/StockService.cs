@@ -10,7 +10,8 @@ public class StockService(AppDbContext db, CurrentUser currentUser)
 {
     /// <summary>Stok yetersizse false döner. Çağıran transaction açmalı, sonra SaveChanges ve Commit yapmalıdır.</summary>
     public async Task<bool> TryChangeAsync(
-        Guid partId, decimal change, StockMovementReason reason, Guid? workOrderItemId = null, string? note = null)
+        Guid partId, decimal change, StockMovementReason reason, Guid? workOrderItemId = null, string? note = null,
+        Guid? idempotencyKey = null)
     {
         if (db.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Stok yalnızca transaction içinde değiştirilebilir.");
@@ -31,6 +32,7 @@ public class StockService(AppDbContext db, CurrentUser currentUser)
             Reason = reason,
             WorkOrderItemId = workOrderItemId,
             Note = note?.Trim(),
+            IdempotencyKey = idempotencyKey,
         });
         return true;
     }

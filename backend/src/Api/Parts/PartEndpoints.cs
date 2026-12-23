@@ -3,6 +3,7 @@ using Api.Auth;
 using Api.Common;
 using Api.Data;
 using Api.Data.Entities;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Parts;
@@ -136,21 +137,41 @@ public static class PartEndpoints
             .ToListAsync());
     }
 
-    private static Task<IResult> PurchaseAsync(Guid id, PurchaseRequest request, AppDbContext db, StockService stock) =>
-        ChangeStockAsync(id, request.Quantity, StockMovementReason.Purchase, request.Note, db, stock);
+    private static Task<IResult> PurchaseAsync(
+        Guid id, PurchaseRequest request, [FromHeader(Name = Idempotency.Header)] Guid? key,
+        AppDbContext db, CurrentUser currentUser, StockService stock) =>
+        ChangeStockAsync(id, key, request.Quantity, StockMovementReason.Purchase, request.Note, db, currentUser, stock);
 
-    private static async Task<IResult> CorrectAsync(Guid id, StockCorrectionRequest request, AppDbContext db, StockService stock) =>
+    private static async Task<IResult> CorrectAsync(
+        Guid id, StockCorrectionRequest request, [FromHeader(Name = Idempotency.Header)] Guid? key,
+        AppDbContext db, CurrentUser currentUser, StockService stock) =>
         request.QuantityChange == 0
             ? Problems.BadRequest("Düzeltme miktarı sıfır olamaz.")
-            : await ChangeStockAsync(id, request.QuantityChange, StockMovementReason.Correction, request.Note, db, stock);
+            : await ChangeStockAsync(id, key, request.QuantityChange, StockMovementReason.Correction, request.Note, db, currentUser, stock);
 
     private static async Task<IResult> ChangeStockAsync(
-        Guid id, decimal change, StockMovementReason reason, string? note, AppDbContext db, StockService stock)
+        Guid id, Guid? key, decimal change, StockMovementReason reason, string? note,
+        AppDbContext db, CurrentUser currentUser, StockService stock)
     {
-        if (!await db.Parts.AnyAsync(p => p.Id == id)) return PartNotFound();
+        if (key is null) return Idempotency.KeyMissing();
 
+        var shopId = currentUser.ShopId!.Value;
         await using var transaction = await db.Database.BeginTransactionAsync();
-        if (!await stock.TryChangeAsync(id, change, reason, note: note)) return Problems.Conflict("Stok sıfırın altına düşemez.");
+
+        // Parça kilitlenir: aynı anda gelen iki kopyadan ikincisi, birincinin yazdığı hareketi görür.
+        var part = await db.Parts
+            .FromSql($"SELECT * FROM parts WHERE id = {id} AND shop_id = {shopId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync();
+        if (part is null) return PartNotFound();
+
+        var earlier = await db.StockMovements.AsNoTracking().SingleOrDefaultAsync(m => m.IdempotencyKey == key);
+        if (earlier is not null)
+            return earlier.PartId == id && earlier.Reason == reason && earlier.QuantityChange == change
+                ? Results.Ok(await ReadAsync(id, db))
+                : Idempotency.KeyReused();
+
+        if (!await stock.TryChangeAsync(id, change, reason, note: note, idempotencyKey: key)) return Problems.Conflict("Stok sıfırın altına düşemez.");
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return Results.Ok(await ReadAsync(id, db));

@@ -129,6 +129,32 @@ public class StockTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Same_stock_entry_sent_many_times_is_recorded_once()
+    {
+        var client = await api.LoginAsync("patron");
+        var partId = await CreatePartAsync(client, 2);
+        var purchases = $"/api/parts/{partId}/purchases";
+        var corrections = $"/api/parts/{partId}/corrections";
+
+        var key = Guid.NewGuid();
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
+            SendAsync(client, HttpMethod.Post, purchases, new { quantity = 10 }, key: key)));
+        await AssertStockAsync(client, partId, 12);
+
+        // Stoğu sıfırlayan düzeltme tekrarlanınca "sıfırın altına düşemez" hatası değil, başarılı yanıt alır.
+        var correctionKey = Guid.NewGuid();
+        var correction = new { quantityChange = -12, note = "Kayıp" };
+        await SendAsync(client, HttpMethod.Post, corrections, correction, key: correctionKey);
+        await SendAsync(client, HttpMethod.Post, corrections, correction, key: correctionKey);
+        await AssertStockAsync(client, partId, 0);
+
+        await SendAsync(client, HttpMethod.Post, purchases, new { quantity = 11 }, HttpStatusCode.Conflict, key);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(purchases, new { quantity = 1 })).StatusCode);
+        await SendAsync(client, HttpMethod.Post, purchases, new { quantity = 10 }); // yeni form, yeni giriş
+        await AssertStockAsync(client, partId, 10);
+    }
+
+    [Fact]
     public async Task Low_stock_list_shows_only_parts_below_minimum()
     {
         var parts = (await GetAsync(await api.LoginAsync("usta"), "/api/parts?low=true")).EnumerateArray().ToList();
