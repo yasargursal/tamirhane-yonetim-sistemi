@@ -1,6 +1,14 @@
-import { queryOptions } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api } from './api'
-import { type Me, type VehicleHistory, type WorkOrderSummary } from './types'
+import {
+  type Assignee,
+  type Customer,
+  type Me,
+  type Part,
+  type VehicleHistory,
+  type WorkOrder,
+  type WorkOrderSummary,
+} from './types'
 
 export const meQuery = queryOptions({
   queryKey: ['me'],
@@ -21,4 +29,31 @@ export const vehicleHistoryQuery = (plate: string) =>
     queryKey: ['vehicle-history', plate],
     queryFn: () =>
       api<VehicleHistory>(`/vehicles/by-plate/${encodeURIComponent(plate)}`),
+  })
+
+export const workOrderQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['work-orders', id],
+    queryFn: () => api<WorkOrder>(`/work-orders/${encodeURIComponent(id)}`),
+  })
+
+export const assigneesQuery = queryOptions({
+  queryKey: ['assignees'],
+  queryFn: () => api<Assignee[]>('/work-orders/assignees'),
+})
+
+export const partsQuery = (search: string) =>
+  queryOptions({
+    queryKey: ['parts', search],
+    queryFn: () => api<Part[]>(`/parts?search=${encodeURIComponent(search)}`),
+    placeholderData: keepPreviousData, // yazarken liste kaybolup geri gelmesin
+  })
+
+export const customersQuery = (search: string) =>
+  queryOptions({
+    queryKey: ['customers', search],
+    queryFn: () =>
+      api<Customer[]>(`/customers?search=${encodeURIComponent(search)}`),
+    enabled: search.length >= 2,
+    placeholderData: keepPreviousData,
   })

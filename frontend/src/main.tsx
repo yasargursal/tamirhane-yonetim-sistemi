@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  MutationCache,
   QueryCache,
   QueryClient,
   QueryClientProvider,
@@ -10,15 +11,20 @@ import { ApiError } from '@/lib/api'
 import { routeTree } from './routeTree.gen'
 import './styles/index.css'
 
+/** Oturum başka bir ekrandayken düşerse giriş ekranına dön. */
+function handleSessionEnd(error: Error) {
+  if (!(error instanceof ApiError) || error.status !== 401) return
+  if (router.state.location.pathname === '/sign-in') return // hatalı şifre de 401'dir
+  queryClient.removeQueries({ queryKey: ['me'] })
+  router.invalidate()
+}
+
 const queryClient = new QueryClient({
+  mutationCache: new MutationCache({ onError: handleSessionEnd }),
   queryCache: new QueryCache({
-    // Oturum başka bir ekrandayken düşerse giriş ekranına dön.
     // "me" sorgusunun 401'ini _authenticated.tsx ele alır; burada da işlenirse sonsuz döngü olur.
     onError: (error, query) => {
-      if (query.queryKey[0] === 'me') return
-      if (!(error instanceof ApiError) || error.status !== 401) return
-      queryClient.removeQueries({ queryKey: ['me'] })
-      router.invalidate()
+      if (query.queryKey[0] !== 'me') handleSessionEnd(error)
     },
   }),
   defaultOptions: {

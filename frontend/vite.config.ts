@@ -17,6 +17,6 @@ export default defineConfig({
   server: {
     // Tarayıcı yalnızca bu adresi görür, /api istekleri API'ye aktarılır.
     // Böylece oturum çerezi için CORS ayarı gerekmez.
-    proxy: { '/api': 'http://localhost:5154' },
+    proxy: { '/api': process.env.API_URL ?? 'http://localhost:5154' },
   },
 })

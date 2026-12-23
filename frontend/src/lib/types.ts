@@ -57,3 +57,20 @@ export type VehicleHistory = {
   }
   workOrders: WorkOrder[]
 }
+
+export type Customer = VehicleHistory['customer']
+
+export type Part = {
+  id: string
+  name: string
+  code: string | null
+  unit: string
+  quantityOnHand: number
+  minQuantity: number
+  salePrice: number
+  isActive: boolean
+  isLow: boolean
+}
+
+export type Assignee = { id: string; fullName: string; role: UserRole }
+export type PaymentMethod = 'cash' | 'card' | 'transfer'

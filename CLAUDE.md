@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) sürüyor: giriş, plaka arama ve araç geçmişi ekranları bitti. Sıradaki iş yeni müşteri/araç kaydı ve iş emri ekranı, ardından stok ve borç ekranları. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) sürüyor: giriş, plaka arama, araç geçmişi, yeni müşteri/araç kaydı ve iş emri (teslim dahil) ekranları bitti. Sıradaki iş stok ve borç ekranları, ardından müşteri/araç düzeltme ve kullanıcı yönetimi ekranları. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -68,6 +68,8 @@ Arayüz kuralları:
 - Shadcn Admin'den yalnızca ayar dosyaları ve `components/ui` alındı. Demo sayfaları ve yan menü alınmadı. Yeni bir bileşen gerekirse aynı yerden eklenir.
 - Sayfa düzeni önce telefona göre yapılır. Dokunulan öğeler en az 44 piksel yüksekliğindedir. Koyu tema cihazın ayarını izler.
 - API çağrıları `src/lib/api.ts`, sorgular `src/lib/queries.ts` üzerinden yapılır. Sunucu verisi TanStack Query'de tutulur.
+- Bir konuya ait formlar `src/features/<konu>` içindedir. İş emrini değiştiren her işlem `useChangeOrder` üzerinden yapılır; hata olsa da ekran sunucudaki son hali yeniden çeker.
+- Kullanıcının yazdığı sayılar `parseNumber` ile okunur (`1.250,50` ve `4,5`).
 - Adresler `src/routes` içindeki dosyalardan üretilir. `_authenticated` altındaki sayfalar giriş ister.
 
 Önerilen klasör yapısı:

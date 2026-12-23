@@ -34,8 +34,8 @@ function OpenOrders() {
       {orders.map((order) => (
         <li key={order.id}>
           <Link
-            to='/vehicles/$plate'
-            params={{ plate: order.plate }}
+            to='/work-orders/$id'
+            params={{ id: order.id }}
             className='block space-y-2 p-4 outline-none hover:bg-accent focus-visible:bg-accent'
           >
             <span className='flex items-center justify-between gap-3'>

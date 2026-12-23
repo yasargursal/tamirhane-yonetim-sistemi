@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatPlate, normalizePlate } from './format'
+import { formatDate, formatPlate, normalizePlate, parseNumber } from './format'
 
 describe('plaka', () => {
   it.each([
@@ -18,6 +18,22 @@ describe('plaka', () => {
   ])('%s boşluklu gösterilir', (input, expected) => {
     expect(formatPlate(input)).toBe(expected)
   })
+})
+
+it.each([
+  ['1250', 1250],
+  ['1.250', 1250],
+  ['1.250,50', 1250.5],
+  ['4,5', 4.5],
+  ['4.5', 4.5],
+  [' 0 ', 0],
+  ['', null],
+  ['-5', null],
+  ['1,2,3', null],
+  ['1,555', null],
+  ['abc', null],
+])('"%s" sayı olarak okunur', (text, expected) => {
+  expect(parseNumber(text, 2)).toBe(expected)
 })
 
 it('tarihi Türkiye saatiyle gösterir', () => {

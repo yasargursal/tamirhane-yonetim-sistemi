@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Phone } from 'lucide-react'
-import { ApiError } from '@/lib/api'
+import { ApiError, api } from '@/lib/api'
 import { formatDate, formatMoney, formatNumber } from '@/lib/format'
 import { vehicleHistoryQuery } from '@/lib/queries'
 import { type VehicleHistory, type WorkOrder } from '@/lib/types'
@@ -10,6 +11,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
 import { Plate } from '@/components/plate'
 import { StatusBadge } from '@/components/status-badge'
+import { NewVehicleForm } from '@/features/vehicles/new-vehicle-form'
+import {
+  WorkOrderForm,
+  type WorkOrderValues,
+} from '@/features/work-orders/work-order-form'
 
 export const Route = createFileRoute('/_authenticated/vehicles/$plate')({
   component: VehiclePage,
@@ -34,7 +40,7 @@ function VehiclePage() {
       {data ? (
         <History {...data} />
       ) : error instanceof ApiError && error.status === 404 ? (
-        <p>Bu plaka kayıtlı değil. Plakayı kontrol edip yeniden ara.</p>
+        <NewVehicleForm key={plate} plate={plate} />
       ) : error ? (
         <LoadError error={error} onRetry={refetch} />
       ) : (
@@ -66,6 +72,7 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
           </Button>
         )}
       </section>
+      <NewWorkOrder vehicleId={vehicle.id} />
       <section className='space-y-3'>
         <h2 className='text-lg font-semibold'>Yapılan işler</h2>
         {workOrders.length === 0 && (
@@ -88,6 +95,42 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
   )
 }
 
+function NewWorkOrder({ vehicleId }: { vehicleId: string }) {
+  const [creating, setCreating] = useState(false)
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const create = useMutation({
+    mutationFn: (values: WorkOrderValues) =>
+      api<WorkOrder>('/work-orders', {
+        method: 'POST',
+        body: { vehicleId, ...values },
+      }),
+    onSuccess: (order) => {
+      queryClient.setQueryData(['work-orders', order.id], order)
+      queryClient.invalidateQueries({ queryKey: ['work-orders', 'open'] })
+      queryClient.invalidateQueries({ queryKey: ['vehicle-history'] })
+      navigate({ to: '/work-orders/$id', params: { id: order.id } })
+    },
+  })
+
+  return creating ? (
+    <WorkOrderForm
+      submitLabel='İş emrini aç'
+      pending={create.isPending}
+      error={create.error}
+      onSubmit={create.mutate}
+      onCancel={() => setCreating(false)}
+    />
+  ) : (
+    <Button
+      className='h-12 w-full text-base sm:w-auto sm:px-8'
+      onClick={() => setCreating(true)}
+    >
+      Yeni iş emri
+    </Button>
+  )
+}
+
 function WorkOrderCard({
   order,
   previousOwner,
@@ -104,7 +147,15 @@ function WorkOrderCard({
   return (
     <article className='rounded-lg border bg-card p-4'>
       <div className='flex items-start justify-between gap-3'>
-        <h3 className='min-w-0 font-semibold break-words'>{order.complaint}</h3>
+        <h3 className='min-w-0 font-semibold break-words'>
+          <Link
+            to='/work-orders/$id'
+            params={{ id: order.id }}
+            className='text-primary underline underline-offset-4'
+          >
+            {order.complaint}
+          </Link>
+        </h3>
         <StatusBadge status={order.status} />
       </div>
       <p className='mt-1 text-sm text-muted-foreground'>{details.join(', ')}</p>

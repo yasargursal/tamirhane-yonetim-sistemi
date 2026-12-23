@@ -23,6 +23,19 @@ const date = new Intl.DateTimeFormat('tr-TR', {
   timeZone: 'Europe/Istanbul',
 })
 
+/**
+ * Türkçe yazılmış sayıyı okur: "1.250,50" → 1250.5, "4,5" ve "4.5" → 4.5, "1.250" → 1250.
+ * Sayı değilse veya fazla ondalık basamak varsa null döner.
+ */
+export function parseNumber(text: string, maxDecimals: number): number | null {
+  let value = text.trim()
+  if (value.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(value))
+    value = value.replace(/\./g, '').replace(',', '.')
+  const match = /^\d+(?:\.(\d+))?$/.exec(value)
+  if (!match || (match[1]?.length ?? 0) > maxDecimals) return null
+  return Number(value)
+}
+
 export const formatMoney = (value: number) => money.format(value)
 export const formatNumber = (value: number) => number.format(value)
 export const formatDate = (iso: string) => date.format(new Date(iso))
