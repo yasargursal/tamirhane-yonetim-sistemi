@@ -2,7 +2,7 @@
 
 Oto tamirhaneleri için sade bir yönetim sistemi: plakayla araç geçmişi, iş emri, stok ve veresiye takibi.
 
-**Durum:** Geliştiriliyor. Şu an veritabanı, giriş, roller ve dükkan ayrımı hazır.
+**Durum:** Geliştiriliyor. Şu an giriş, roller, dükkan ayrımı ile müşteri, araç ve iş emri API'si hazır.
 
 ## Teknolojiler
 
@@ -43,7 +43,7 @@ Giriş yapmak için (demo kullanıcıları: `patron`, `kasiyer`, `usta`; ikinci 
 ```bash
 curl -c cookies.txt -H 'Content-Type: application/json' \
   -d '{"username":"patron","password":"DEMO_KULLANICI_SIFRESI"}' http://localhost:5154/api/auth/login
-curl -b cookies.txt http://localhost:5154/api/users
+curl -b cookies.txt http://localhost:5154/api/vehicles/by-plate/34ABC123
 ```
 
 Tablolara bakmak için:

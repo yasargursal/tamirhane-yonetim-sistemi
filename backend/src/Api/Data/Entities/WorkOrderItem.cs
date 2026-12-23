@@ -13,6 +13,10 @@ public class WorkOrderItem : ShopEntity
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
 
+    /// <summary>Satır tutarı kuruşa yuvarlanır, toplam bu yuvarlanmış tutarlardan hesaplanır.</summary>
+    public static decimal CalculateTotal(decimal quantity, decimal unitPrice) =>
+        Math.Round(quantity * unitPrice, 2, MidpointRounding.AwayFromZero);
+
     /// <summary>Doluysa satır kaldırılmıştır. Stok hareketleri satıra bağlı olduğu için silinmez.</summary>
     public DateTimeOffset? RemovedAt { get; set; }
 }

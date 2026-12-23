@@ -1,8 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Api.Auth;
+using Api.Customers;
 using Api.Data;
 using Api.Users;
+using Api.Vehicles;
+using Api.WorkOrders;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -43,5 +46,8 @@ app.UseAuthorization(); // buna yetkin var mı?
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapUserEndpoints();
+app.MapCustomerEndpoints();
+app.MapVehicleEndpoints();
+app.MapWorkOrderEndpoints();
 
 app.Run();

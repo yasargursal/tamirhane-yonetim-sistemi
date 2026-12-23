@@ -1,10 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using Api.Auth;
+using Api.Common;
 using Api.Data;
 using Api.Data.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Api.Users;
 
@@ -57,9 +57,9 @@ public static class UserEndpoints
         {
             await db.SaveChangesAsync();
         }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException e) when (e.IsUniqueViolation())
         {
-            return Results.Problem("Bu kullanıcı adı alınmış.", statusCode: StatusCodes.Status409Conflict);
+            return Problems.Conflict("Bu kullanıcı adı alınmış.");
         }
 
         return Results.Created($"/api/users/{user.Id}", ToResponse(user));
@@ -74,7 +74,7 @@ public static class UserEndpoints
 
         // Patron kendini kilitlerse dükkanı yönetecek kimse kalmayabilir.
         if (user.Id == currentUser.Id && (request.IsActive == false || (request.Role ?? user.Role) != user.Role))
-            return Results.Problem("Kendi rolünü değiştiremez veya hesabını kapatamazsın.", statusCode: StatusCodes.Status400BadRequest);
+            return Problems.BadRequest("Kendi rolünü değiştiremez veya hesabını kapatamazsın.");
 
         user.FullName = request.FullName?.Trim() ?? user.FullName;
         user.Role = request.Role ?? user.Role;

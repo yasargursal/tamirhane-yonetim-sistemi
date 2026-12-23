@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (22 Aralık 2026):** 1. adım (iskelet ve veritabanı) ve 2. adım (giriş, roller, dükkan ayrımı) tamamlandı. Sıradaki iş, aşağıdaki "Yol haritası" bölümünün 3. adımı. Kurulum adımları `README.md` dosyasında.
+**Durum (22 Aralık 2026):** İlk 3 adım (veritabanı, giriş ve dükkan ayrımı, müşteri/araç/iş emri API'si) tamamlandı. Sıradaki iş, aşağıdaki "Yol haritası" bölümünün 4. adımı. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -135,6 +135,9 @@ Kısıtlar ve indeksler:
 - Satır silinmez, `removed_at` doldurulur. Stok hareketleri satıra bağlı kaldığı için silmeye veritabanı da izin vermez. Toplam hesaplanırken kaldırılan satırlar atlanır.
 - Teslim edilen iş emrinin satırları kilitlenir.
 - Numara, `shops.next_work_order_no` aynı transaction içinde artırılarak alınır.
+- `waiting`, `in_progress` ve `ready` arasında serbestçe geçilir. `delivered` ve `cancelled` son durumdur, iş emri bir daha değişmez.
+- İş emrini değiştiren her işlem önce satırı `FOR UPDATE` ile kilitler (`ChangeOpenOrderAsync`).
+- Satır tutarı kuruşa yuvarlanır, toplam yuvarlanmış tutarlardan hesaplanır.
 
 **Stok**
 - Parça iş emrine eklenince stok düşer, satır kaldırılınca veya iş emri iptal edilince geri gelir.
@@ -180,7 +183,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
    *Bitti sayılır:* bir dükkanın kullanıcısının diğerinin verisini göremediğini gösteren test geçiyor.
 3. **Müşteri, araç ve iş emri API'si.**
    *Bitti sayılır:* plakayla aracın geçmişi geliyor.
-4. **Stok ve veresiye.**
+4. **Stok ve veresiye.** Teslim, parça ekleme ve parçalı iş emrinin iptali de burada; şu an API bunları bilerek reddediyor.
    *Bitti sayılır:* son parçayı aynı anda isteyen iki istekten yalnızca biri başarılı oluyor ve bunu test kanıtlıyor.
 5. **Arayüz:** giriş, plaka arama, iş emri, stok ve borç ekranları. Telefonda denenir.
 6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında gerçek IP için forwarded headers ayarla, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır. Çerez anahtarlarını (Data Protection) kalıcı bir yerde sakla. **Bu noktada CV'ye yazılabilir.**

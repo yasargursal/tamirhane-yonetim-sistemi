@@ -1,0 +1,236 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Api.Tests;
+
+[Collection(ApiCollection.Name)]
+public class WorkOrderFlowTests(ApiFixture api)
+{
+    [Theory]
+    [InlineData("34ABC123")]
+    [InlineData("34 abc 123")]
+    [InlineData("34-Abc-123")]
+    public async Task Plate_search_returns_vehicle_history(string plate)
+    {
+        var client = await api.LoginAsync("usta");
+        var result = await GetAsync(client, $"/api/vehicles/by-plate/{plate}");
+
+        Assert.Equal("34ABC123", result.GetProperty("vehicle").GetProperty("plate").GetString());
+        Assert.Equal("Ali Örnek", result.GetProperty("customer").GetProperty("fullName").GetString());
+        var order = Assert.Single(result.GetProperty("workOrders").EnumerateArray());
+        Assert.Equal("delivered", order.GetProperty("status").GetString());
+        Assert.Equal(2900m, order.GetProperty("total").GetDecimal());
+        Assert.Equal(3, order.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Same_plate_in_another_shop_has_its_own_history()
+    {
+        var result = await GetAsync(await api.LoginAsync("patron2"), "/api/vehicles/by-plate/34ABC123");
+
+        Assert.Equal("Mehmet Hayali", result.GetProperty("customer").GetProperty("fullName").GetString());
+        Assert.Equal(0, result.GetProperty("workOrders").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Unknown_plate_gets_404()
+    {
+        var client = await api.LoginAsync("usta");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/vehicles/by-plate/99YOK999")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Mechanic_can_run_the_whole_flow_for_a_new_vehicle()
+    {
+        var client = await api.LoginAsync("usta");
+        var (vehicleId, plate, _) = await CreateVehicleAsync(client);
+        var order = await SendAsync(client, HttpMethod.Post, "/api/work-orders",
+            new { vehicleId, complaint = "Motor ısınıyor", odometerKm = 90_000 }, HttpStatusCode.Created);
+        var url = $"/api/work-orders/{order.GetProperty("id").GetGuid()}";
+        Assert.Equal("waiting", order.GetProperty("status").GetString());
+
+        await SendAsync(client, HttpMethod.Put, $"{url}/status", new { status = "in_progress" });
+        await SendAsync(client, HttpMethod.Post, $"{url}/labor", new { description = "Termostat değişimi", unitPrice = 1000.50m });
+        var updated = await SendAsync(client, HttpMethod.Post, $"{url}/labor", new { description = "Yanlış satır", unitPrice = 333.33m, quantity = 1.5m });
+        Assert.Equal(1500.50m, updated.GetProperty("total").GetDecimal()); // 1000,50 + 499,995 → 500,00
+
+        var wrongItem = updated.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("description").GetString() == "Yanlış satır");
+        await SendAsync(client, HttpMethod.Delete, $"{url}/items/{wrongItem.GetProperty("id").GetGuid()}", null);
+
+        var history = await GetAsync(client, $"/api/vehicles/by-plate/{plate}");
+        var saved = Assert.Single(history.GetProperty("workOrders").EnumerateArray());
+        Assert.Equal("in_progress", saved.GetProperty("status").GetString());
+        Assert.Equal(1000.50m, saved.GetProperty("total").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Selling_the_vehicle_keeps_old_customer_on_old_order()
+    {
+        var client = await api.LoginAsync("kasiyer");
+        var (vehicleId, plate, oldCustomerId) = await CreateVehicleAsync(client);
+        await SendAsync(client, HttpMethod.Post, "/api/work-orders", new { vehicleId, complaint = "Bakım" }, HttpStatusCode.Created);
+
+        var newCustomerId = await CreateCustomerAsync(client, "Yeni Sahip");
+        await SendAsync(client, HttpMethod.Put, $"/api/vehicles/{vehicleId}", new { customerId = newCustomerId, plate });
+        await SendAsync(client, HttpMethod.Post, "/api/work-orders", new { vehicleId, complaint = "Fren" }, HttpStatusCode.Created);
+
+        var history = await GetAsync(client, $"/api/vehicles/by-plate/{plate}");
+        Assert.Equal(newCustomerId, history.GetProperty("customer").GetProperty("id").GetGuid());
+        Assert.Equal([newCustomerId, oldCustomerId],
+            history.GetProperty("workOrders").EnumerateArray().Select(w => w.GetProperty("customerId").GetGuid()));
+    }
+
+    [Fact]
+    public async Task Orders_opened_at_the_same_time_get_consecutive_numbers()
+    {
+        var client = await api.LoginAsync("kasiyer");
+        var (vehicleId, _, _) = await CreateVehicleAsync(client);
+
+        var orders = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ =>
+            SendAsync(client, HttpMethod.Post, "/api/work-orders", new { vehicleId, complaint = "Eşzamanlı" }, HttpStatusCode.Created)));
+
+        var numbers = orders.Select(o => o.GetProperty("number").GetInt32()).Order().ToArray();
+        Assert.Equal(Enumerable.Range(numbers[0], 20), numbers);
+    }
+
+    [Fact]
+    public async Task Delivered_order_is_locked()
+    {
+        var client = await api.LoginAsync("patron");
+        var history = await GetAsync(client, "/api/vehicles/by-plate/34ABC123");
+        var order = history.GetProperty("workOrders")[0];
+        var url = $"/api/work-orders/{order.GetProperty("id").GetGuid()}";
+        var itemId = order.GetProperty("items")[0].GetProperty("id").GetGuid();
+
+        await SendAsync(client, HttpMethod.Put, url, new { complaint = "Değişti" }, HttpStatusCode.Conflict);
+        await SendAsync(client, HttpMethod.Put, $"{url}/status", new { status = "waiting" }, HttpStatusCode.Conflict);
+        await SendAsync(client, HttpMethod.Post, $"{url}/labor", new { description = "Ek", unitPrice = 1 }, HttpStatusCode.Conflict);
+        await SendAsync(client, HttpMethod.Delete, $"{url}/items/{itemId}", null, HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Cancelled_order_cannot_be_reopened_and_delivery_is_not_a_status_change()
+    {
+        var client = await api.LoginAsync("patron");
+        var (vehicleId, _, _) = await CreateVehicleAsync(client);
+        var order = await SendAsync(client, HttpMethod.Post, "/api/work-orders", new { vehicleId, complaint = "Vazgeçti" }, HttpStatusCode.Created);
+        var url = $"/api/work-orders/{order.GetProperty("id").GetGuid()}/status";
+
+        await SendAsync(client, HttpMethod.Put, url, new { status = "delivered" }, HttpStatusCode.BadRequest);
+        await SendAsync(client, HttpMethod.Put, url, new { status = "cancelled" });
+        await SendAsync(client, HttpMethod.Put, url, new { status = "waiting" }, HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task List_filters_by_status()
+    {
+        var client = await api.LoginAsync("usta");
+        var orders = (await GetAsync(client, "/api/work-orders?status=in_progress&status=ready")).EnumerateArray().ToList();
+
+        Assert.Contains(orders, o => o.GetProperty("plate").GetString() == "06XYZ456");
+        Assert.All(orders, o => Assert.Contains(o.GetProperty("status").GetString(), new[] { "in_progress", "ready" }));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/work-orders?status=bitti")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Duplicate_or_invalid_plate_is_rejected()
+    {
+        var client = await api.LoginAsync("usta");
+        var customerId = await CreateCustomerAsync(client, "Plaka Deneme");
+
+        await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate = "06 xyz 456" }, HttpStatusCode.Conflict);
+        await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate = "34 A*C 1" }, HttpStatusCode.BadRequest);
+        await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate = " - " }, HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("ışıl")]
+    [InlineData("IŞIL")]
+    [InlineData("işil")]
+    [InlineData("0500111")]
+    public async Task Customer_search_handles_turkish_letters_and_phone(string search)
+    {
+        var client = await api.LoginAsync("usta");
+        var name = $"IŞIL Arama {Guid.NewGuid():N}";
+        await SendAsync(client, HttpMethod.Post, "/api/customers", new { fullName = name, phone = "0500 111 00 00" }, HttpStatusCode.Created);
+
+        var found = (await GetAsync(client, $"/api/customers?search={Uri.EscapeDataString(search)}")).EnumerateArray().ToList();
+
+        Assert.Contains(found, c => c.GetProperty("fullName").GetString() == name);
+        Assert.DoesNotContain(found, c => c.GetProperty("fullName").GetString() == "Ayşe Deneme");
+    }
+
+    [Fact]
+    public async Task Other_shops_records_are_unreachable()
+    {
+        var own = await api.LoginAsync("patron");
+        var (vehicleId, plate, customerId) = await CreateVehicleAsync(own);
+        var order = await SendAsync(own, HttpMethod.Post, "/api/work-orders", new { vehicleId, complaint = "Gizli" }, HttpStatusCode.Created);
+        var url = $"/api/work-orders/{order.GetProperty("id").GetGuid()}";
+        var labor = await SendAsync(own, HttpMethod.Post, $"{url}/labor", new { description = "İşçilik", unitPrice = 100 });
+        var itemId = labor.GetProperty("items")[0].GetProperty("id").GetGuid();
+        var ownUserId = (await GetAsync(own, "/api/auth/me")).GetProperty("id").GetGuid();
+
+        var other = await api.LoginAsync("patron2");
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/customers/{customerId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/vehicles/by-plate/{plate}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(url)).StatusCode);
+        Assert.Equal(0, (await GetAsync(other, "/api/work-orders")).GetArrayLength());
+
+        await SendAsync(other, HttpMethod.Put, $"/api/customers/{customerId}", new { fullName = "X" }, HttpStatusCode.NotFound);
+        await SendAsync(other, HttpMethod.Put, $"/api/vehicles/{vehicleId}", new { customerId, plate }, HttpStatusCode.NotFound);
+        await SendAsync(other, HttpMethod.Put, url, new { complaint = "X" }, HttpStatusCode.NotFound);
+        await SendAsync(other, HttpMethod.Put, $"{url}/status", new { status = "ready" }, HttpStatusCode.NotFound);
+        await SendAsync(other, HttpMethod.Post, $"{url}/labor", new { description = "X", unitPrice = 1 }, HttpStatusCode.NotFound);
+        await SendAsync(other, HttpMethod.Delete, $"{url}/items/{itemId}", null, HttpStatusCode.NotFound);
+
+        // Kendi kaydını başka dükkanın kaydına bağlama denemeleri
+        await SendAsync(other, HttpMethod.Post, "/api/vehicles", new { customerId, plate = "01DIS001" }, HttpStatusCode.BadRequest);
+        await SendAsync(other, HttpMethod.Post, "/api/work-orders", new { vehicleId, complaint = "X" }, HttpStatusCode.BadRequest);
+        var otherVehicleId = (await GetAsync(other, "/api/vehicles/by-plate/34ABC123")).GetProperty("vehicle").GetProperty("id").GetGuid();
+        await SendAsync(other, HttpMethod.Post, "/api/work-orders",
+            new { vehicleId = otherVehicleId, complaint = "X", assignedUserId = ownUserId }, HttpStatusCode.BadRequest);
+    }
+
+    // Yeni bir endpoint yanlışlıkla herkese açılırsa bu test düşer.
+    [Fact]
+    public void Only_health_and_login_are_public()
+    {
+        var publicRoutes = api.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(e => e.RoutePattern.RawText)
+            .Order();
+
+        Assert.Equal(["/api/auth/login", "/health"], publicRoutes);
+    }
+
+    private static async Task<JsonElement> GetAsync(HttpClient client, string url) =>
+        await client.GetFromJsonAsync<JsonElement>(url);
+
+    private static async Task<JsonElement> SendAsync(
+        HttpClient client, HttpMethod method, string url, object? body, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        using var request = new HttpRequestMessage(method, url);
+        if (body is not null) request.Content = JsonContent.Create(body);
+        using var response = await client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(expected == response.StatusCode, $"{method} {url}: beklenen {expected}, gelen {response.StatusCode} {text}");
+        return JsonSerializer.Deserialize<JsonElement>(text);
+    }
+
+    private static async Task<Guid> CreateCustomerAsync(HttpClient client, string fullName) =>
+        (await SendAsync(client, HttpMethod.Post, "/api/customers", new { fullName }, HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
+    private static async Task<(Guid VehicleId, string Plate, Guid CustomerId)> CreateVehicleAsync(HttpClient client)
+    {
+        var customerId = await CreateCustomerAsync(client, "Test Müşterisi");
+        var plate = $"34T{Random.Shared.Next(1_000_000, 9_999_999)}";
+        var vehicle = await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate, brand = "Test" }, HttpStatusCode.Created);
+        return (vehicle.GetProperty("id").GetGuid(), plate, customerId);
+    }
+}

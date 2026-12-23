@@ -65,7 +65,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             ConfigureShopEntity(e);
             BelongsTo<Vehicle, Customer>(e, x => new { x.ShopId, x.CustomerId });
             e.HasIndex(x => new { x.ShopId, x.Plate }).IsUnique();
-            e.ToTable(t => t.HasCheckConstraint("ck_vehicles_plate", "plate ~ '^[A-Z0-9]+$'"));
+            e.ToTable(t => t.HasCheckConstraint("ck_vehicles_plate", $"plate ~ '{Vehicle.PlatePattern}'"));
         });
 
         model.Entity<WorkOrder>(e =>
