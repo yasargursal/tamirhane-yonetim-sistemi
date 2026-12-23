@@ -176,6 +176,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 - Ödeme borçtan fazla olamaz. Aynı anda gelen ödemeler için müşteri satırı `FOR UPDATE` ile kilitlenir.
 - Müşterinin borcu, hareketlerinin toplamıdır. Bakiye ayrı bir alanda tutulmaz.
 - Ödeme ve hesap düzeltme isteği `Idempotency-Key` başlığı ister. Aynı anahtar ikinci kez gelirse yeni kayıt yazılmaz, güncel hesap döner. Anahtar aynı ama tutar farklıysa 409 döner.
+- Özet ekranındaki gün ve ay Türkiye saatine göre başlar. Yalnızca `payment` sayılır, `correction` kasaya giren para değildir. Bu yüzden yanlış girilen bir ödeme düzeltilince borç düzelir ama alınan ödeme toplamı değişmez.
 - Kısmi ödeme mümkündür. Bir iş emri için ikinci kez `charge` yazılamaz (kısmi unique indeks: `where type = 'charge'`).
 
 **Yetki**
@@ -187,6 +188,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 | Teslim etme, ödeme alma, borçları görme | | ✓ | ✓ |
 | Stok girişi | | ✓ | ✓ |
 | Fiyat, stok ve hesap düzeltme, kullanıcı yönetimi | | | ✓ |
+| Özet ekranı (alınan ödemelerin toplamı) | | | ✓ |
 
 - `shop_id` hiçbir zaman istekten alınmaz, oturumdaki kullanıcıdan okunur. EF Core global query filter ile tüm sorgulara uygulanır. Ham SQL'de filtreyi elle yaz. `IgnoreQueryFilters` yalnızca giriş, oturum doğrulama ve başlangıç verisinde kullanılır. Başka dükkana yazmayı `AppDbContext.SaveChanges` içindeki kontrol engeller.
 - Yetki kontrolü backend'de yapılır, arayüzde düğmeyi gizlemek yetmez.

@@ -14,6 +14,7 @@ import {
 import {
   Boxes,
   CarFront,
+  ChartNoAxesColumn,
   ContactRound,
   ReceiptText,
   LogOut,
@@ -71,6 +72,12 @@ const sections = [
     icon: ReceiptText,
     match: ['/accounts'],
   },
+  {
+    to: '/summary',
+    label: 'Özet',
+    icon: ChartNoAxesColumn,
+    match: ['/summary'],
+  },
 ] as const
 
 function initials(name: string) {
@@ -111,6 +118,7 @@ function Layout() {
           {sections.map(({ to, label, icon: Icon, match }) => {
             // Usta borçları göremez, API de reddeder.
             if (to === '/accounts' && me.role === 'mechanic') return null
+            if (to === '/summary' && me.role !== 'owner') return null
             const active = match.some(
               (prefix) =>
                 pathname === prefix ||

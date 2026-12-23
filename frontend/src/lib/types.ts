@@ -120,6 +120,12 @@ export type AccountTransaction = {
 
 export type Account = Debtor & { transactions: AccountTransaction[] }
 
+export type CollectionTotals = Record<PaymentMethod | 'total', number>
+export type Collections = {
+  today: CollectionTotals
+  month: CollectionTotals
+}
+
 export type User = {
   id: string
   fullName: string

@@ -3,6 +3,7 @@ import { api } from './api'
 import {
   type Account,
   type Assignee,
+  type Collections,
   type Customer,
   type CustomerDetail,
   type Debtor,
@@ -105,6 +106,12 @@ export const stockMovementsQuery = (partId: string) =>
 export const debtorsQuery = queryOptions({
   queryKey: ['accounts', 'debtors'],
   queryFn: () => api<Debtor[]>('/debtors'),
+})
+
+// Anahtar 'accounts' ile başlar: ödeme alınınca borçlarla birlikte yenilenir.
+export const collectionsQuery = queryOptions({
+  queryKey: ['accounts', 'collections'],
+  queryFn: () => api<Collections>('/collections'),
 })
 
 export const accountQuery = (customerId: string) =>
