@@ -27,6 +27,16 @@ public class HostingTests(ApiFixture api)
     }
 
     [Fact]
+    public void Hosting_style_database_url_is_understood()
+    {
+        var parsed = new Npgsql.NpgsqlConnectionStringBuilder(
+            ConnectionStrings.Normalize(" postgresql://ali:a%40b%3Ac@ornek.neon.tech/depo?sslmode=require&channel_binding=require\n"));
+        Assert.Equal(("ornek.neon.tech", 5432, "depo", "ali", "a@b:c", Npgsql.SslMode.VerifyFull),
+            (parsed.Host, parsed.Port, parsed.Database, parsed.Username, parsed.Password, parsed.SslMode));
+        Assert.Equal("Host=localhost;Database=x", ConnectionStrings.Normalize("Host=localhost;Database=x"));
+    }
+
+    [Fact]
     public async Task Api_document_lists_the_endpoints()
     {
         var document = await api.CreateClient().GetFromJsonAsync<JsonElement>("/openapi/v1.json");

@@ -1,0 +1,21 @@
+# Demo adresinin Render ayarları. Şifre içermez: veritabanı adresi Render ekranında elle girilir.
+services:
+  - type: web
+    name: tamirhane-demo
+    runtime: docker
+    plan: free
+    region: frankfurt # Neon veritabanıyla aynı bölge
+    healthCheckPath: /health # yeni sürüm sağlıklı değilse eskisi çalışmaya devam eder
+    envVars:
+      - key: PORT
+        value: "8080" # Dockerfile'daki uygulamanın dinlediği kapı
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: Seed__DemoPassword
+        generateValue: true
+      - key: Demo__Enabled
+        value: "true"
+      - key: Migrate__OnStart
+        value: "true" # ücretsiz planda ayrı migration adımı yok
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"

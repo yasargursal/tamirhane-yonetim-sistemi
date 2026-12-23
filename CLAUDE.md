@@ -213,7 +213,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 4. **Stok ve veresiye.**
    *Bitti sayılır:* son parçayı aynı anda isteyen iki istekten yalnızca biri başarılı oluyor ve bunu test kanıtlıyor.
 5. **Arayüz:** giriş, plaka arama, iş emri, stok ve borç ekranları. Telefonda denenir.
-6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` ver, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır; sunucu seçilince gerçek IP'nin geldiğini orada da dene. Çerez anahtarları veritabanında durur. Demo adresinde `Demo__Enabled=true` ver. **Bu noktada CV'ye yazılabilir.**
+6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` ver, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır; sunucu seçilince gerçek IP'nin geldiğini orada da dene. Çerez anahtarları veritabanında durur. Demo adresi: uygulama Render, veritabanı Neon (ikisi de ücretsiz plan), ayarlar `render.yaml` içinde. Render'ın ücretsiz planında ayrı migration adımı olmadığı için orada `Migrate__OnStart=true` kullanılır. **Bu noktada CV'ye yazılabilir.**
 7. **Sonrası:** işlem kaydı, sesle iş emri, plaka okuma ve ustalardan gelen istekler.
 
 ## Açık sorular

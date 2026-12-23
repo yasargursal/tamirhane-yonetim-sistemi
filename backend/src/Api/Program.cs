@@ -16,7 +16,7 @@ using Scalar.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options => options
-    .UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+    .UseNpgsql(ConnectionStrings.Normalize(builder.Configuration.GetConnectionString("Default")))
     .UseSnakeCaseNamingConvention());
 
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
@@ -36,15 +36,16 @@ var app = builder.Build();
 
 // Tabloları güncelle ve şifre verildiyse uydurma veriyi yükle. Geliştirmede her açılışta çalışır.
 // Canlıda "dotnet Api.dll migrate" ile ayrı bir adımdır: hata olursa yeni sürüm hiç açılmaz.
+// Ayrı adım sunmayan ücretsiz sunucuda Migrate:OnStart açılır. Orada tek kopya çalıştığı için sorun olmaz.
 var migrateOnly = args.Contains("migrate");
-if (app.Environment.IsDevelopment() || migrateOnly)
+if (app.Environment.IsDevelopment() || migrateOnly || app.Configuration.GetValue<bool>("Migrate:OnStart"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
     if (app.Configuration["Seed:DemoPassword"] is { Length: > 0 } demoPassword)
         await DevSeeder.SeedAsync(db, demoPassword);
-    else if (!migrateOnly)
+    else if (app.Environment.IsDevelopment())
         throw new InvalidOperationException("Seed:DemoPassword tanımlı değil. README'deki kurulum adımlarına bak.");
     if (migrateOnly) return;
 }

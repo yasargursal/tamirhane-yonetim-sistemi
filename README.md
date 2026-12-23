@@ -1,8 +1,34 @@
 # Tamirhane Yönetim Sistemi
 
-Oto tamirhaneleri için sade bir yönetim sistemi: plakayla araç geçmişi, iş emri, stok ve veresiye takibi.
+Oto tamirhaneleri için sade bir yönetim sistemi. Küçük dükkanlarda defterde ve hafızada duran iki soruya cevap verir: **"Bu araca geçen sefer ne yaptık?"** ve **"Kimin ne kadar borcu var?"**
 
-**Durum:** Geliştiriliyor. API hazır: giriş ve roller, dükkan ayrımı, müşteri, araç, iş emri, stok ve veresiye. Arayüzde araç geçmişi, iş emri, servis formu, müşteri, stok, borç, özet ve kullanıcı yönetimi ekranları hazır. Sırada canlıya alma var.
+![Ana sayfa: dükkandaki araçlar ve durumları](docs/ana-sayfa.png)
+
+| Araç geçmişi | İş emri | Borçlar |
+|---|---|---|
+| ![Plakayla araç geçmişi](docs/arac-telefon.png) | ![İş emri](docs/is-emri-telefon.png) | ![Borçlar](docs/borc-telefon.png) |
+
+![Patronun özet ekranı](docs/ozet.png)
+
+Görüntülerdeki bütün kişi, telefon ve plakalar uydurmadır.
+
+## Neler yapar
+
+- Plakayla araç geçmişi, iş emri, arıza tespiti ve durum geçmişi
+- Parça ve işçilik; eklenen parça stoktan düşer, iptalde geri döner
+- Veresiye takibi, kısmi ödeme, patron için günlük ve aylık özet
+- Yazdırılabilir servis formu
+- Usta, kasiyer ve patron rolleri; telefonda rahat kullanılan arayüz
+
+## Öne çıkan teknik kararlar
+
+- **Son parçayı iki kişi aynı anda isterse** yalnızca biri alır. Stok, "yeterliyse düş" diyen tek bir SQL sorgusuyla azalır; veritabanı kısıtı da eksiye düşmeyi engeller. ([StockService](backend/src/Api/Parts/StockService.cs))
+- **Bağlantı kopup ödeme iki kez gönderilirse** bir kez kaydedilir. Her form tek seferlik bir anahtar (`Idempotency-Key`) taşır. ([AccountEndpoints](backend/src/Api/Accounts/AccountEndpoints.cs))
+- **Bir dükkan diğerinin verisini göremez.** Dükkan bilgisi istekten değil oturumdan okunur, her sorguya kendiliğinden eklenir ve ilişkiler veritabanında da dükkana göre kurulur. ([AppDbContext](backend/src/Api/Data/AppDbContext.cs))
+- **Stok ve hesap hareketleri silinmez,** hatalar ters kayıtla düzeltilir. Borç ayrı bir alanda tutulmaz, hareketlerin toplamıdır.
+- **Testler gerçek PostgreSQL'de koşar** (Testcontainers), eşzamanlı istekler dahil.
+
+Proje, Claude Code ile birlikte geliştirildi. Kararların gerekçeleri `CLAUDE.md` dosyasında.
 
 ## Teknolojiler
 
@@ -85,6 +111,10 @@ docker compose -f docker-compose.prod.yml down
 ```
 
 Uygulama bir ters vekilin (reverse proxy) arkasındaysa `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` ayarını ver. Vekil yoksa verme, yoksa kullanıcı kendi IP adresini uydurabilir.
+
+## Demo sürümünü yayınlama
+
+`render.yaml`, uygulamayı Render'ın ücretsiz planına kurar. Veritabanı için ayrı bir PostgreSQL gerekir (örneğin Neon); adresi yalnızca Render ekranındaki `ConnectionStrings__Default` alanına girilir.
 
 ## Testler
 
