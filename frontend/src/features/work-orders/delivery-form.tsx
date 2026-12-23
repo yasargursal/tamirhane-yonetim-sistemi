@@ -3,6 +3,7 @@ import { formatMoney, parseNumber } from '@/lib/format'
 import { type PaymentMethod, type WorkOrder } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
 import { ChoiceField, FormActions, TextField } from '@/components/field'
+import { paymentMethods } from '@/features/accounts/payment-methods'
 import { useChangeOrder } from './use-change-order'
 
 export function DeliveryForm({ order }: { order: WorkOrder }) {
@@ -70,11 +71,7 @@ export function DeliveryForm({ order }: { order: WorkOrder }) {
           {paid !== 'none' && (
             <ChoiceField
               label='Ödeme yöntemi'
-              choices={[
-                { value: 'cash', label: 'Nakit' },
-                { value: 'card', label: 'Kart' },
-                { value: 'transfer', label: 'Havale' },
-              ]}
+              choices={paymentMethods}
               value={method}
               onChange={setMethod}
             />

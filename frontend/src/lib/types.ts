@@ -84,3 +84,23 @@ export type StockMovement = {
   note: string | null
   createdAt: string
 }
+
+export type Debtor = {
+  customerId: string
+  fullName: string
+  phone: string | null
+  balance: number
+}
+
+export type AccountTransaction = {
+  id: string
+  type: 'charge' | 'payment' | 'correction'
+  amount: number
+  paymentMethod: PaymentMethod | null
+  workOrderNumber: number | null
+  userName: string
+  note: string | null
+  createdAt: string
+}
+
+export type Account = Debtor & { transactions: AccountTransaction[] }

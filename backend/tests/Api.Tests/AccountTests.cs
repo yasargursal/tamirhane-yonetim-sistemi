@@ -97,6 +97,20 @@ public class AccountTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Account_shows_contact_and_history()
+    {
+        var client = await api.LoginAsync("kasiyer");
+        var debtors = await GetAsync(client, "/api/debtors");
+        var ali = debtors.EnumerateArray().Single(d => d.GetProperty("fullName").GetString() == "Ali Örnek");
+
+        var account = await GetAsync(client, $"/api/customers/{ali.GetProperty("customerId").GetGuid()}/account");
+
+        Assert.Equal("0500 000 00 01", account.GetProperty("phone").GetString());
+        Assert.Equal(900m, account.GetProperty("balance").GetDecimal());
+        Assert.All(account.GetProperty("transactions").EnumerateArray(), t => Assert.Equal(1, t.GetProperty("workOrderNumber").GetInt32()));
+    }
+
+    [Fact]
     public async Task Mechanic_cannot_deliver_or_see_money()
     {
         var owner = await api.LoginAsync("patron");

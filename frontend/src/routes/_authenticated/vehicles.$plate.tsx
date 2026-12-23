@@ -1,10 +1,15 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Phone } from 'lucide-react'
 import { ApiError, api } from '@/lib/api'
 import { formatDate, formatMoney, formatNumber } from '@/lib/format'
-import { vehicleHistoryQuery } from '@/lib/queries'
+import { meQuery, vehicleHistoryQuery } from '@/lib/queries'
 import { type VehicleHistory, type WorkOrder } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -51,6 +56,7 @@ function VehiclePage() {
 }
 
 function History({ vehicle, customer, workOrders }: VehicleHistory) {
+  const { data: me } = useSuspenseQuery(meQuery)
   const vehicleName = [vehicle.brand, vehicle.model, vehicle.year]
     .filter(Boolean)
     .join(' ')
@@ -61,6 +67,15 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
           <p className='text-xl font-semibold'>{customer.fullName}</p>
           {vehicleName && (
             <p className='text-muted-foreground'>{vehicleName}</p>
+          )}
+          {me.role !== 'mechanic' && (
+            <Link
+              to='/accounts/$customerId'
+              params={{ customerId: customer.id }}
+              className='inline-flex h-11 items-center font-medium text-primary underline underline-offset-4'
+            >
+              Hesabını gör
+            </Link>
           )}
         </div>
         {customer.phone && (

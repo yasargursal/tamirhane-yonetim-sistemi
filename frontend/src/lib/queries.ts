@@ -1,8 +1,10 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api } from './api'
 import {
+  type Account,
   type Assignee,
   type Customer,
+  type Debtor,
   type Me,
   type Part,
   type StockMovement,
@@ -81,4 +83,16 @@ export const stockMovementsQuery = (partId: string) =>
     queryKey: ['parts', 'movements', partId],
     queryFn: () =>
       api<StockMovement[]>(`/parts/${encodeURIComponent(partId)}/movements`),
+  })
+
+export const debtorsQuery = queryOptions({
+  queryKey: ['accounts', 'debtors'],
+  queryFn: () => api<Debtor[]>('/debtors'),
+})
+
+export const accountQuery = (customerId: string) =>
+  queryOptions({
+    queryKey: ['accounts', 'detail', customerId],
+    queryFn: () =>
+      api<Account>(`/customers/${encodeURIComponent(customerId)}/account`),
   })

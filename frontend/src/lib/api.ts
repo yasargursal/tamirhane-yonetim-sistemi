@@ -36,6 +36,7 @@ export async function api<T>(
 function errorMessage(status: number, text: string): string {
   if (status === 429)
     return 'Çok fazla deneme yapıldı. Bir dakika sonra yeniden dene.'
+  if (status === 403) return 'Bu işlem için yetkin yok.'
   try {
     // API kendi mesajlarını ProblemDetails biçiminde "detail" alanında gönderir.
     const detail = (JSON.parse(text) as { detail?: string }).detail

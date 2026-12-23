@@ -48,6 +48,7 @@ const roleNames: Record<UserRole, string> = {
 const sections = [
   { to: '/', label: 'Araçlar', match: ['/', '/vehicles', '/work-orders'] },
   { to: '/parts', label: 'Stok', match: ['/parts'] },
+  { to: '/accounts', label: 'Borçlar', match: ['/accounts'] },
 ] as const
 
 function Layout() {
@@ -96,6 +97,8 @@ function Layout() {
       <nav aria-label='Bölümler' className='border-b bg-card'>
         <div className='mx-auto flex max-w-3xl px-2'>
           {sections.map(({ to, label, match }) => {
+            // Usta borçları göremez, API de reddeder.
+            if (to === '/accounts' && me.role === 'mechanic') return null
             const active = match.some(
               (prefix) =>
                 pathname === prefix ||

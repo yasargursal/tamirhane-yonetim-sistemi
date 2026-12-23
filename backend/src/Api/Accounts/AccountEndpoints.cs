@@ -23,7 +23,7 @@ public record AccountTransactionResponse(
     Guid Id, AccountTransactionType Type, decimal Amount, PaymentMethod? PaymentMethod,
     int? WorkOrderNumber, string UserName, string? Note, DateTimeOffset CreatedAt);
 
-public record AccountResponse(Guid CustomerId, string FullName, decimal Balance, List<AccountTransactionResponse> Transactions);
+public record AccountResponse(Guid CustomerId, string FullName, string? Phone, decimal Balance, List<AccountTransactionResponse> Transactions);
 
 public static class AccountEndpoints
 {
@@ -101,8 +101,8 @@ public static class AccountEndpoints
 
     private static async Task<AccountResponse?> ReadAsync(Guid customerId, AppDbContext db)
     {
-        var name = await db.Customers.Where(c => c.Id == customerId).Select(c => c.FullName).SingleOrDefaultAsync();
-        if (name is null) return null;
+        var customer = await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == customerId);
+        if (customer is null) return null;
 
         var transactions = await db.AccountTransactions
             .Where(t => t.CustomerId == customerId)
@@ -113,7 +113,7 @@ public static class AccountEndpoints
                 db.Users.Single(u => u.Id == t.UserId).FullName,
                 t.Note, t.CreatedAt))
             .ToListAsync();
-        return new AccountResponse(customerId, name, transactions.Sum(t => t.Amount), transactions);
+        return new AccountResponse(customerId, customer.FullName, customer.Phone, transactions.Sum(t => t.Amount), transactions);
     }
 
     private static IResult CustomerNotFound() => Problems.NotFound("Müşteri bulunamadı.");
