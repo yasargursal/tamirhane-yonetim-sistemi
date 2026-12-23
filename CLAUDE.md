@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. Henüz arayüz yok. Sıradaki iş, aşağıdaki "Yol haritası" bölümünün 5. adımı. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) sürüyor: giriş, plaka arama ve araç geçmişi ekranları bitti. Sıradaki iş yeni müşteri/araç kaydı ve iş emri ekranı, ardından stok ve borç ekranları. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -63,7 +63,12 @@ Temel akış:
 | Test | xUnit + Testcontainers | Stok ve yetki testleri gerçek PostgreSQL'de koşmalı |
 | Çalıştırma | Docker Compose | |
 
-Shadcn Admin'in renk, logo ve yazı tipini değiştir, kullanılmayan demo sayfalarını sil.
+Arayüz kuralları:
+
+- Shadcn Admin'den yalnızca ayar dosyaları ve `components/ui` alındı. Demo sayfaları ve yan menü alınmadı. Yeni bir bileşen gerekirse aynı yerden eklenir.
+- Sayfa düzeni önce telefona göre yapılır. Dokunulan öğeler en az 44 piksel yüksekliğindedir. Koyu tema cihazın ayarını izler.
+- API çağrıları `src/lib/api.ts`, sorgular `src/lib/queries.ts` üzerinden yapılır. Sunucu verisi TanStack Query'de tutulur.
+- Adresler `src/routes` içindeki dosyalardan üretilir. `_authenticated` altındaki sayfalar giriş ister.
 
 Önerilen klasör yapısı:
 
