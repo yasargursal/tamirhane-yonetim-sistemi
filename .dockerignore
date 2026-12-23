@@ -1,0 +1,11 @@
+# Önce her şeyi dışarıda bırak: .env gibi bir dosya yanlışlıkla pakete giremez.
+*
+!backend/src
+!frontend
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.tanstack
+**/.env*
+**/.DS_Store

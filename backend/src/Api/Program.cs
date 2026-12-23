@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Api.Accounts;
 using Api.Auth;
+using Api.Common;
 using Api.Customers;
 using Api.Data;
 using Api.Parts;
@@ -9,6 +10,7 @@ using Api.Users;
 using Api.Vehicles;
 using Api.WorkOrders;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,27 +24,38 @@ builder.Services.AddShopAuth(builder.Environment);
 builder.Services.AddScoped<StockService>();
 builder.Services.AddSingleton(TimeProvider.System); // testte sabit bir saatle değiştirilir
 builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
 builder.Services.AddValidation(); // istek kayıtlarındaki [Required] gibi kuralları uygular
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(
     new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false)));
 
 var app = builder.Build();
 
-// Yalnızca geliştirmede: tabloları güncelle ve uydurma veriyi yükle.
-// Canlıda migration, uygulama başlarken değil ayrı bir adımda çalıştırılmalı.
-if (app.Environment.IsDevelopment())
+// Tabloları güncelle ve şifre verildiyse uydurma veriyi yükle. Geliştirmede her açılışta çalışır.
+// Canlıda "dotnet Api.dll migrate" ile ayrı bir adımdır: hata olursa yeni sürüm hiç açılmaz.
+var migrateOnly = args.Contains("migrate");
+if (app.Environment.IsDevelopment() || migrateOnly)
 {
-    var demoPassword = app.Configuration["Seed:DemoPassword"]
-        ?? throw new InvalidOperationException("Seed:DemoPassword tanımlı değil. README'deki kurulum adımlarına bak.");
-
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
-    await DevSeeder.SeedAsync(db, demoPassword);
+    if (app.Configuration["Seed:DemoPassword"] is { Length: > 0 } demoPassword)
+        await DevSeeder.SeedAsync(db, demoPassword);
+    else if (!migrateOnly)
+        throw new InvalidOperationException("Seed:DemoPassword tanımlı değil. README'deki kurulum adımlarına bak.");
+    if (migrateOnly) return;
 }
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+if (!app.Environment.IsDevelopment()) app.UseHsts(); // tarayıcı bu siteye bundan sonra yalnızca https ile gelir
+app.Use((context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    context.Response.Headers.XFrameOptions = "DENY"; // başka site bu sayfayı kendi içine gömemez
+    return next();
+});
+app.UseFrontend();
 app.UseRateLimiter();
 app.UseAuthentication(); // kimsin?
 app.UseAuthorization(); // buna yetkin var mı?
@@ -56,5 +69,9 @@ app.MapWorkOrderEndpoints();
 app.MapPartEndpoints();
 app.MapAccountEndpoints();
 app.MapCollectionEndpoints();
+
+app.MapOpenApi().AllowAnonymous();
+app.MapScalarApiReference("/docs", options => options.WithTitle("Tamirhane API").DisableDefaultFonts()).AllowAnonymous();
+app.MapFrontend();
 
 app.Run();

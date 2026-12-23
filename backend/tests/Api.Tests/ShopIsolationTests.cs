@@ -90,7 +90,8 @@ public class ShopIsolationTests(ApiFixture api)
         await using var scope = CreateScope(shopId: null);
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        Assert.All(db.Model.GetEntityTypes(), type => Assert.NotEmpty(type.GetDeclaredQueryFilters()));
+        // Çerez anahtarları uygulamanın kendisine aittir, hiçbir endpoint okumaz.
+        Assert.All(db.Model.GetEntityTypes().Where(e => e.ClrType != typeof(Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey)), type => Assert.NotEmpty(type.GetDeclaredQueryFilters()));
     }
 
     [Fact]

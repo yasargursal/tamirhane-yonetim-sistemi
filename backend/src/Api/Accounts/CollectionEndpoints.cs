@@ -16,7 +16,7 @@ public record CollectionsResponse(CollectionTotals Today, CollectionTotals Month
 public static class CollectionEndpoints
 {
     public static void MapCollectionEndpoints(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/collections", GetAsync).RequireAuthorization(AuthSetup.OwnerOnly);
+        app.MapGet("/api/collections", GetAsync).WithTags("Borç ve ödeme").RequireAuthorization(AuthSetup.OwnerOnly);
 
     /// <summary>Bugün ve bu ay alınan ödemeler. Hesap düzeltmesi kasaya giren para olmadığı için sayılmaz.</summary>
     private static async Task<CollectionsResponse> GetAsync(AppDbContext db, TimeProvider clock)

@@ -30,7 +30,7 @@ public static class AccountEndpoints
 {
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api").RequireAuthorization(AuthSetup.CashierOrOwner);
+        var group = app.MapGroup("/api").WithTags("Borç ve ödeme").RequireAuthorization(AuthSetup.CashierOrOwner);
         group.MapGet("/debtors", ListDebtorsAsync);
         group.MapGet("/customers/{id:guid}/account", GetAccountAsync);
         group.MapPost("/customers/{id:guid}/payments", AddPaymentAsync);

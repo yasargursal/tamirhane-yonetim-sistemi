@@ -1,0 +1,43 @@
+# Uygulamanın canlıdaki halini bu bilgisayarda dener. Geliştirme veritabanından ayrıdır.
+name: tamirhane-prod
+
+x-app: &app
+  build: .
+  image: tamirhane
+  environment:
+    ConnectionStrings__Default: Host=db;Database=tamirhane;Username=tamirhane;Password=${POSTGRES_PASSWORD:?.env dosyasinda POSTGRES_PASSWORD tanimla}
+    Seed__DemoPassword: ${DEMO_PASSWORD:?.env dosyasinda DEMO_PASSWORD tanimla}
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: tamirhane
+      POSTGRES_DB: tamirhane
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tamirhane -d tamirhane"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Tabloları günceller ve kapanır. Uygulama ancak bu başarıyla bitince açılır.
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:

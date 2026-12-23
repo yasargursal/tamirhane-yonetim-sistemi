@@ -320,14 +320,15 @@ public class WorkOrderFlowTests(ApiFixture api)
 
     // Yeni bir endpoint yanlışlıkla herkese açılırsa bu test düşer.
     [Fact]
-    public void Only_health_and_login_are_public()
+    public void Only_health_login_and_api_document_are_public()
     {
         var publicRoutes = api.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
-            .Select(e => e.RoutePattern.RawText)
+            .Select(e => e.RoutePattern.RawText!)
+            .Where(route => !route.StartsWith("/docs/")) // belge sayfası ve onun dosyaları
             .Order();
 
-        Assert.Equal(["/api/auth/login", "/health"], publicRoutes);
+        Assert.Equal(["/api/auth/login", "/health", "/openapi/{documentName}.json"], publicRoutes);
     }
 }

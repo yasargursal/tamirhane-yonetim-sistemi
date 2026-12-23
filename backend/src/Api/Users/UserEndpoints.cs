@@ -27,7 +27,7 @@ public static class UserEndpoints
 {
     public static void MapUserEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/users").RequireAuthorization(AuthSetup.OwnerOnly);
+        var group = app.MapGroup("/api/users").WithTags("Kullanıcı").RequireAuthorization(AuthSetup.OwnerOnly);
         group.MapGet("/", ListAsync);
         group.MapPost("/", CreateAsync);
         group.MapPatch("/{id:guid}", UpdateAsync);

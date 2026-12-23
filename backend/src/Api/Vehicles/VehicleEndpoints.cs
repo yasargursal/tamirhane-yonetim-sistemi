@@ -24,7 +24,7 @@ public static class VehicleEndpoints
 {
     public static void MapVehicleEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/vehicles");
+        var group = app.MapGroup("/api/vehicles").WithTags("Araç");
         group.MapGet("/by-plate/{plate}", GetHistoryAsync);
         group.MapPost("/", CreateAsync);
         group.MapPut("/{id:guid}", UpdateAsync);

@@ -2,13 +2,14 @@ using System.Linq.Expressions;
 using System.Text.Json;
 using Api.Auth;
 using Api.Data.Entities;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser currentUser) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser currentUser) : DbContext(options), IDataProtectionKeyContext
 {
     // Giriş yapılmamışsa null olur ve filtreler hiçbir kayıt döndürmez.
     private Guid? CurrentShopId => currentUser.ShopId;
@@ -23,6 +24,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
     public DbSet<Part> Parts => Set<Part>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<AccountTransaction> AccountTransactions => Set<AccountTransaction>();
+
+    /// <summary>Oturum çerezini şifreleyen anahtarlar. Uygulamanın kendisine aittir, dükkanı yoktur.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {

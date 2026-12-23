@@ -45,7 +45,7 @@ public static class WorkOrderEndpoints
 
     public static void MapWorkOrderEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/work-orders");
+        var group = app.MapGroup("/api/work-orders").WithTags("İş emri");
         group.MapGet("/", ListAsync);
         group.MapGet("/assignees", ListAssigneesAsync);
         group.MapGet("/{id:guid}", GetAsync);

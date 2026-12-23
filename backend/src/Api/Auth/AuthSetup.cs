@@ -7,6 +7,7 @@ using Api.Data.Entities;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,11 @@ public static class AuthSetup
         services.AddHttpContextAccessor();
         services.AddScoped<CurrentUser>();
         services.AddSingleton<PasswordHasher<User>>();
+
+        // Çerez bu anahtarlarla şifrelenir. Diskte dursaydı her yeni sürümde silinir, herkesin oturumu düşerdi.
+        services.AddDataProtection()
+            .SetApplicationName("tamirhane")
+            .PersistKeysToDbContext<AppDbContext>();
 
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
         {

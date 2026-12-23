@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adımın (arayüz) bütün ekranları bitti, geriye gerçek telefonda deneme kaldı. Sonra 6. adım (canlıya alma). Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adımın (arayüz) bütün ekranları bitti, geriye gerçek telefonda deneme kaldı. 6. adımın (canlıya alma) hazırlığı bitti: Docker paketi, ayrı migration adımı, API belgeleri. Sunucu seçimi ve demo adresi kaldı. Canlıya kadar yeni özellik eklenmez. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -94,7 +94,7 @@ Genel kurallar:
 
 - Anahtarlar `uuid`. Zamanlar `timestamptz` ve UTC; ekranda Türkiye saatiyle gösterilir.
 - Para `numeric(12,2)`, miktar `numeric(12,3)` (litreyle satılan yağ gibi). `float` kullanma.
-- `shops` dışındaki her tabloda `shop_id` bulunur. Çok dükkan desteğini sonradan eklemek zordur, o yüzden baştan konur.
+- `shops` ve `data_protection_keys` (oturum çerezinin anahtarları, uygulamaya aittir) dışındaki her tabloda `shop_id` bulunur. Çok dükkan desteğini sonradan eklemek zordur, o yüzden baştan konur.
 - Bir dükkanın kaydı başka dükkanın kaydına bağlanamasın diye ilişkiler `(shop_id, id)` üzerinden kurulur. Bunun için hedef tabloda `unique (shop_id, id)` gerekir.
 
 ```mermaid
@@ -212,7 +212,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 4. **Stok ve veresiye.**
    *Bitti sayılır:* son parçayı aynı anda isteyen iki istekten yalnızca biri başarılı oluyor ve bunu test kanıtlıyor.
 5. **Arayüz:** giriş, plaka arama, iş emri, stok ve borç ekranları. Telefonda denenir.
-6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında gerçek IP için forwarded headers ayarla, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır. Çerez anahtarlarını (Data Protection) kalıcı bir yerde sakla. **Bu noktada CV'ye yazılabilir.**
+6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` ver, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır; sunucu seçilince gerçek IP'nin geldiğini orada da dene. Çerez anahtarları veritabanında durur. Demo şifresi herkese açık olacağı için ziyaretçilerin veriyi ve şifreleri bozmasına karşı önlem al. **Bu noktada CV'ye yazılabilir.**
 7. **Sonrası:** işlem kaydı, sesle iş emri, plaka okuma ve ustalardan gelen istekler.
 
 ## Açık sorular

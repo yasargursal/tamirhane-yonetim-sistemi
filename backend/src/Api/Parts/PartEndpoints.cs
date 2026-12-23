@@ -45,7 +45,7 @@ public static class PartEndpoints
 
     public static void MapPartEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/parts");
+        var group = app.MapGroup("/api/parts").WithTags("Stok");
         group.MapGet("/", SearchAsync); // usta da iş emrine eklemek için parçaları görür
         group.MapGet("/{id:guid}", GetAsync);
         group.MapPost("/", CreateAsync).RequireAuthorization(AuthSetup.CashierOrOwner);

@@ -24,7 +24,7 @@ public static class CustomerEndpoints
 
     public static void MapCustomerEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/customers");
+        var group = app.MapGroup("/api/customers").WithTags("Müşteri");
         group.MapGet("/", SearchAsync);
         group.MapGet("/{id:guid}", GetAsync);
         group.MapPost("/", CreateAsync);

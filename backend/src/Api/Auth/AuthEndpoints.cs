@@ -20,7 +20,7 @@ public static class AuthEndpoints
 
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/auth");
+        var group = app.MapGroup("/api/auth").WithTags("Giriş");
         group.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(AuthSetup.LoginRateLimit);
         group.MapPost("/logout", (HttpContext http) => http.SignOutAsync());
         group.MapGet("/me", GetMeAsync);

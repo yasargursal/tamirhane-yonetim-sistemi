@@ -2,7 +2,7 @@
 
 Oto tamirhaneleri için sade bir yönetim sistemi: plakayla araç geçmişi, iş emri, stok ve veresiye takibi.
 
-**Durum:** Geliştiriliyor. API hazır: giriş ve roller, dükkan ayrımı, müşteri, araç, iş emri, stok ve veresiye. Arayüzde araç geçmişi, iş emri, stok, borç ve kullanıcı yönetimi ekranları hazır. Sırada canlıya alma var.
+**Durum:** Geliştiriliyor. API hazır: giriş ve roller, dükkan ayrımı, müşteri, araç, iş emri, stok ve veresiye. Arayüzde araç geçmişi, iş emri, servis formu, müşteri, stok, borç, özet ve kullanıcı yönetimi ekranları hazır. Sırada canlıya alma var.
 
 ## Teknolojiler
 
@@ -67,6 +67,24 @@ Tablolara bakmak için:
 ```bash
 docker compose exec db psql -U tamirhane
 ```
+
+API belgeleri: http://localhost:5154/docs
+
+## Canlıdaki haliyle deneme
+
+`.env` dosyasına `DEMO_PASSWORD` satırını ekle (örneği `.env.example` içinde). Sonra:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Uygulama http://localhost:8080 adresinde açılır. Safari, http adresinde oturum çerezini kabul etmeyebilir; Chrome veya Firefox kullan. Arayüz ve API tek pakettedir. Tabloları ayrı bir `migrate` adımı günceller, o bitmeden uygulama açılmaz. Veritabanı geliştirme veritabanından ayrıdır. Kapatmak için:
+
+```bash
+docker compose -f docker-compose.prod.yml down
+```
+
+Uygulama bir ters vekilin (reverse proxy) arkasındaysa `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` ayarını ver. Vekil yoksa verme, yoksa kullanıcı kendi IP adresini uydurabilir.
 
 ## Testler
 
