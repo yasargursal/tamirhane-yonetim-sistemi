@@ -105,7 +105,7 @@ function Layout() {
   return (
     <div className='md:flex'>
       {/* Telefonda üst çubuk, geniş ekranda sol menü. */}
-      <header className='sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b bg-card px-4 md:h-svh md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:gap-6 md:border-r md:border-b-0 md:p-4'>
+      <header className='sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b bg-card px-4 md:h-svh md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:gap-6 md:border-r md:border-b-0 md:p-4 print:hidden'>
         <Link to='/' className='flex min-w-0 items-center gap-2.5'>
           <Logo />
           <span className='truncate font-semibold'>{me.shopName}</span>
@@ -194,7 +194,7 @@ function Layout() {
             Çıkış yapılamadı. {logout.error.message}
           </p>
         )}
-        <main className='mx-auto max-w-5xl px-4 pt-6 pb-28 md:px-8 md:py-8'>
+        <main className='mx-auto max-w-5xl px-4 pt-6 pb-28 md:px-8 md:py-8 print:max-w-none print:p-0'>
           <Outlet />
         </main>
       </div>

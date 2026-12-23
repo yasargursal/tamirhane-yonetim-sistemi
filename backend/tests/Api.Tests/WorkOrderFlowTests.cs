@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -148,6 +149,58 @@ public class WorkOrderFlowTests(ApiFixture api)
 
         saved = await SendAsync(client, HttpMethod.Put, url, new { complaint = "Ses geliyor", diagnosis = "  " });
         Assert.Equal(JsonValueKind.Null, saved.GetProperty("diagnosis").ValueKind);
+    }
+
+    [Fact]
+    public async Task List_can_be_searched_filtered_and_paged()
+    {
+        var client = await api.LoginAsync("kasiyer");
+        var (vehicleId, plate, _) = await CreateVehicleAsync(client);
+        var ids = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+            ids.Insert(0, (await SendAsync(client, HttpMethod.Post, "/api/work-orders",
+                new { vehicleId, complaint = $"İş {i}", estimatedDeliveryOn = "2030-01-15" }, HttpStatusCode.Created)).GetProperty("id").GetGuid());
+        await SendAsync(client, HttpMethod.Put, $"/api/work-orders/{ids[0]}/status", new { status = "cancelled" });
+        // 0,5 × 0,01 = 0,005 → listede de iş emrindeki gibi 0,01
+        await SendAsync(client, HttpMethod.Post, $"/api/work-orders/{ids[1]}/labor", new { description = "A", unitPrice = 0.01, quantity = 0.5 });
+        var detail = await SendAsync(client, HttpMethod.Post, $"/api/work-orders/{ids[1]}/labor", new { description = "B", unitPrice = 100 });
+
+        async Task<JsonElement[]> ListAsync(string query) =>
+            (await GetAsync(client, $"/api/work-orders?search={plate[..3]}%20{plate[3..]}{query}")).EnumerateArray().ToArray();
+        static IEnumerable<Guid> Ids(JsonElement[] orders) => orders.Select(o => o.GetProperty("id").GetGuid());
+
+        var all = await ListAsync("");
+        Assert.Equal(ids, Ids(all));
+        Assert.Equal(100.01m, all[1].GetProperty("total").GetDecimal());
+        Assert.Equal(100.01m, detail.GetProperty("total").GetDecimal());
+        Assert.Equal("2030-01-15", all[1].GetProperty("estimatedDeliveryOn").GetString());
+
+        Assert.Equal([ids[0]], Ids(await ListAsync("&status=cancelled")));
+        var firstPage = await ListAsync("&limit=2");
+        Assert.Equal(ids[..2], Ids(firstPage));
+        Assert.Equal(ids[2..], Ids(await ListAsync($"&limit=2&before={firstPage[^1].GetProperty("number").GetInt32()}")));
+
+        var byNumber = await GetAsync(client, $"/api/work-orders?search={all[2].GetProperty("number").GetInt32()}");
+        Assert.Contains(ids[2], Ids(byNumber.EnumerateArray().ToArray()));
+        Assert.Equal(0, (await GetAsync(client, "/api/work-orders?search=boyle-biri-yok")).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task List_dates_follow_Turkey_and_include_the_last_day()
+    {
+        var client = await api.LoginAsync("kasiyer");
+        var (vehicleId, plate, _) = await CreateVehicleAsync(client);
+        var order = await SendAsync(client, HttpMethod.Post, "/api/work-orders", new { vehicleId, complaint = "Gece" }, HttpStatusCode.Created);
+        var id = order.GetProperty("id").GetGuid();
+        // UTC'de 31 Mart 22:00, Türkiye'de 1 Nisan 01:00
+        await using (var scope = api.Factory.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<Api.Data.AppDbContext>().Database
+                .ExecuteSqlAsync($"UPDATE work_orders SET created_at = '2026-03-31T22:00:00Z' WHERE id = {id}");
+
+        async Task<int> CountAsync(string query) => (await GetAsync(client, $"/api/work-orders?search={plate}&{query}")).GetArrayLength();
+        Assert.Equal(1, await CountAsync("from=2026-04-01&to=2026-04-01"));
+        Assert.Equal(0, await CountAsync("to=2026-03-31"));
+        Assert.Equal(0, await CountAsync("from=2026-04-02"));
     }
 
     [Fact]

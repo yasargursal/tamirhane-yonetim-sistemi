@@ -10,6 +10,7 @@ export type Me = {
   username: string
   role: UserRole
   shopName: string
+  shopPhone: string | null
 }
 
 export type WorkOrderSummary = {
@@ -20,10 +21,16 @@ export type WorkOrderSummary = {
   customerName: string
   complaint: string
   createdAt: string
+  /** Yalnızca gün: 2026-12-25 */
+  estimatedDeliveryOn: string | null
+  total: number
 }
 
 export type WorkOrder = WorkOrderSummary & {
   vehicleId: string
+  vehicleBrand: string | null
+  vehicleModel: string | null
+  vehicleYear: number | null
   customerId: string
   customerPhone: string | null
   diagnosis: string | null
@@ -40,7 +47,6 @@ export type WorkOrder = WorkOrderSummary & {
     unitPrice: number
     total: number
   }[]
-  total: number
 }
 
 export type StatusChange = {

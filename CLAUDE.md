@@ -122,7 +122,7 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `users` | id, full_name, username (unique), password_hash, role (`owner`, `cashier`, `mechanic`), is_active |
 | `customers` | id, full_name, phone?, note? |
 | `vehicles` | id, customer_id, plate, brand?, model?, year? |
-| `work_orders` | id, number, customer_id, vehicle_id, assigned_user_id?, status, complaint, diagnosis?, odometer_km?, delivered_at? |
+| `work_orders` | id, number, customer_id, vehicle_id, assigned_user_id?, status, complaint, diagnosis?, odometer_km?, estimated_delivery_on?, delivered_at? |
 | `work_order_status_changes` | id, work_order_id, old_status?, new_status, user_id |
 | `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, removed_at? |
 | `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, is_active |
@@ -152,6 +152,9 @@ Kısıtlar ve indeksler:
 - İş emrini değiştiren her işlem önce satırı `FOR UPDATE` ile kilitler (`ChangeOpenOrderAsync`).
 - Her durum değişikliği `work_order_status_changes` tablosuna yazılır (`ChangeOpenOrderAsync` içinde, tek yerden). Kayıtlar değiştirilmez ve silinmez.
 - Kilometre önceki kayıttan düşükse ekran uyarır ve onay ister, API engellemez.
+- Tahmini teslim tarihi yalnızca gündür ve bağlayıcı değildir. Geçerse açık iş emrinde uyarı rengiyle görünür, hiçbir işlemi engellemez.
+- İş emri listesi numaraya göre sayfalanır (`before` ve `limit`), kaç kaydın atlanacağına göre değil.
+- Servis formu (`/work-orders/$id/print`) ayrı kütüphane kullanmaz, PDF'i tarayıcının yazdırma ekranı üretir. Ödeme ve kalan borç yazmaz, çünkü borç iş emrine değil müşteriye bağlıdır ve usta göremez.
 - Şikayet (`complaint`) müşterinin sözü, arıza tespiti (`diagnosis`) ustanın bulduğudur.
 - Satır tutarı kuruşa yuvarlanır, toplam yuvarlanmış tutarlardan hesaplanır.
 

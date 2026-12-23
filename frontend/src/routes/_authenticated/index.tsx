@@ -1,8 +1,9 @@
 import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import {
   CarFront,
+  ChevronRight,
   CircleCheckBig,
   Clock3,
   Wrench,
@@ -66,7 +67,16 @@ function Home() {
         <PlateSearch />
       </div>
       <section className='space-y-4'>
-        <h2 className='text-lg font-semibold'>Şu an dükkanda</h2>
+        <div className='flex items-center justify-between gap-3'>
+          <h2 className='text-lg font-semibold'>Şu an dükkanda</h2>
+          <Link
+            to='/work-orders'
+            className='inline-flex h-11 items-center gap-1 font-medium text-primary'
+          >
+            Bütün iş emirleri
+            <ChevronRight className='size-4' />
+          </Link>
+        </div>
         <OpenOrders />
       </section>
     </div>

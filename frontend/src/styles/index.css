@@ -99,3 +99,16 @@
     cursor: pointer;
   }
 }
+
+/* Servis formu: koyu temada da beyaz kağıda basılır, bildirim çıktıya girmez. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: white;
+  }
+  [data-sonner-toaster] {
+    display: none;
+  }
+}

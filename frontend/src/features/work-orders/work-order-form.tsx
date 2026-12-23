@@ -15,6 +15,7 @@ export type WorkOrderValues = {
   complaint: string
   diagnosis: string | null
   odometerKm: number | null
+  estimatedDeliveryOn: string | null
   assignedUserId: string | null
 }
 
@@ -49,6 +50,9 @@ export function WorkOrderForm({
   const [odometer, setOdometer] = useState(
     initial?.odometerKm?.toString() ?? ''
   )
+  const [estimatedDeliveryOn, setEstimatedDeliveryOn] = useState(
+    initial?.estimatedDeliveryOn ?? ''
+  )
   const [assignedUserId, setAssignedUserId] = useState(
     initial?.assignedUserId ?? ''
   )
@@ -81,6 +85,7 @@ export function WorkOrderForm({
       complaint,
       diagnosis: diagnosis.trim() || null,
       odometerKm,
+      estimatedDeliveryOn: estimatedDeliveryOn || null,
       assignedUserId: assignedUserId || null,
     })
   }
@@ -137,6 +142,12 @@ export function WorkOrderForm({
             </option>
           ))}
         </SelectField>
+        <TextField
+          label='Tahmini teslim tarihi (isteğe bağlı)'
+          type='date'
+          value={estimatedDeliveryOn}
+          onChange={(e) => setEstimatedDeliveryOn(e.target.value)}
+        />
       </div>
       {showWarning && (
         <p

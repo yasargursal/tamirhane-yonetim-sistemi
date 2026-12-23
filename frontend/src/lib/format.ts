@@ -59,5 +59,8 @@ export const formatChange = (value: number) => signedNumber.format(value)
 /** Hesap hareketi için: +₺900,00, -₺200,00 */
 export const formatMoneyChange = (value: number) => signedMoney.format(value)
 export const formatDate = (iso: string) => date.format(new Date(iso))
+const isoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' })
+/** Türkiye'deki bugünün tarihi: 2026-12-25 */
+export const today = () => isoDay.format(new Date())
 /** Yakın zamandaki olaylar için: 23 Aralık 14:05 */
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))

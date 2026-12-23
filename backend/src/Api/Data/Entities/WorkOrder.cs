@@ -16,5 +16,8 @@ public class WorkOrder : ShopEntity
     /// <summary>Ustanın bulduğu arıza. Şikayet müşterinin sözüdür, bu ustanınki.</summary>
     public string? Diagnosis { get; set; }
     public int? OdometerKm { get; set; }
+
+    /// <summary>Müşteriye söylenen gün. Söz değil tahmindir, geçince iş emri engellenmez.</summary>
+    public DateOnly? EstimatedDeliveryOn { get; set; }
     public DateTimeOffset? DeliveredAt { get; set; }
 }

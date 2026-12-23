@@ -1,4 +1,8 @@
-import { keepPreviousData, queryOptions } from '@tanstack/react-query'
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+} from '@tanstack/react-query'
 import { api } from './api'
 import {
   type Account,
@@ -30,6 +34,39 @@ export const openOrdersQuery = queryOptions({
       '/work-orders?status=waiting&status=in_progress&status=ready'
     ),
 })
+
+export type OrderFilter = {
+  q?: string
+  status?: 'open' | 'delivered' | 'cancelled'
+  from?: string
+  to?: string
+}
+
+const PAGE_SIZE = 30
+
+export const workOrderListQuery = (filter: OrderFilter) =>
+  infiniteQueryOptions({
+    queryKey: ['work-orders', 'list', filter],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
+      const statuses =
+        filter.status === 'open'
+          ? ['waiting', 'in_progress', 'ready']
+          : filter.status
+            ? [filter.status]
+            : []
+      for (const status of statuses) params.append('status', status)
+      if (filter.q) params.set('search', filter.q)
+      if (filter.from) params.set('from', filter.from)
+      if (filter.to) params.set('to', filter.to)
+      if (pageParam !== null) params.set('before', String(pageParam))
+      return api<WorkOrderSummary[]>(`/work-orders?${params}`)
+    },
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) =>
+      page.length === PAGE_SIZE ? page[page.length - 1].number : null,
+    placeholderData: keepPreviousData,
+  })
 
 export const vehicleHistoryQuery = (plate: string) =>
   queryOptions({

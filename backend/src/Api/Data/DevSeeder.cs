@@ -71,6 +71,7 @@ public static class DevSeeder
         {
             ShopId = shop.Id, Number = 2, CustomerId = ayse.Id, VehicleId = aysesCar.Id, AssignedUserId = mechanic.Id,
             Status = WorkOrderStatus.InProgress, Complaint = "Frenden ses geliyor", OdometerKm = 64_500,
+            EstimatedDeliveryOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
         };
         db.AddRange(inProgress, Labor(inProgress, "Fren kontrolü", 500));
         db.AddRange(

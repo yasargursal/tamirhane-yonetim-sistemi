@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ArrowLeft, Pencil, Plus, Stethoscope, X } from 'lucide-react'
+import { ArrowLeft, Pencil, Plus, Printer, Stethoscope, X } from 'lucide-react'
 import { ApiError } from '@/lib/api'
 import { formatDate, formatMoney, formatNumber } from '@/lib/format'
 import { meQuery, workOrderQuery } from '@/lib/queries'
@@ -17,6 +17,7 @@ import { Plate } from '@/components/plate'
 import { StatusBadge } from '@/components/status-badge'
 import { DeliveryForm } from '@/features/work-orders/delivery-form'
 import { LaborForm, PartForm } from '@/features/work-orders/item-forms'
+import { EstimatedDelivery } from '@/features/work-orders/order-list'
 import { StatusHistory } from '@/features/work-orders/status-history'
 import { useChangeOrder } from '@/features/work-orders/use-change-order'
 import { WorkOrderForm } from '@/features/work-orders/work-order-form'
@@ -148,6 +149,7 @@ function OrderHeader({ order, open }: { order: WorkOrder; open: boolean }) {
           <p className='text-sm text-muted-foreground'>
             İş emri {order.number}, {formatDate(order.createdAt)}
           </p>
+          <EstimatedDelivery order={order} />
         </div>
         {open && (
           <Button
@@ -176,6 +178,14 @@ function OrderHeader({ order, open }: { order: WorkOrder; open: boolean }) {
           >
             <Stethoscope />
             Arıza tespiti yaz
+          </Button>
+        )}
+        {order.status !== 'cancelled' && (
+          <Button asChild variant='outline' className='h-11 bg-card text-base'>
+            <Link to='/work-orders/$id/print' params={{ id: order.id }}>
+              <Printer />
+              Servis formu
+            </Link>
           </Button>
         )}
       </div>

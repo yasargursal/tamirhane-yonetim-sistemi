@@ -461,6 +461,10 @@ namespace Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("diagnosis");
 
+                    b.Property<DateOnly?>("EstimatedDeliveryOn")
+                        .HasColumnType("date")
+                        .HasColumnName("estimated_delivery_on");
+
                     b.Property<int>("Number")
                         .HasColumnType("integer")
                         .HasColumnName("number");

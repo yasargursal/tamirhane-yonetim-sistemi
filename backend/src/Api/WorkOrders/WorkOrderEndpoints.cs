@@ -13,12 +13,14 @@ public record CreateWorkOrderRequest(
     [Required] Guid? VehicleId,
     [Required, MaxLength(1000)] string Complaint,
     [Range(0, 9_999_999)] int? OdometerKm,
+    DateOnly? EstimatedDeliveryOn,
     Guid? AssignedUserId);
 
 public record UpdateWorkOrderRequest(
     [Required, MaxLength(1000)] string Complaint,
     [MaxLength(1000)] string? Diagnosis,
     [Range(0, 9_999_999)] int? OdometerKm,
+    DateOnly? EstimatedDeliveryOn,
     Guid? AssignedUserId);
 
 public record ChangeStatusRequest([Required] WorkOrderStatus? Status);
@@ -57,8 +59,13 @@ public static class WorkOrderEndpoints
         group.MapDelete("/{id:guid}/items/{itemId:guid}", RemoveItemAsync);
     }
 
-    /// <summary>Örnek: ?status=waiting&amp;status=in_progress. Durum verilmezse hepsi gelir.</summary>
-    private static async Task<IResult> ListAsync(string[]? status, AppDbContext db)
+    /// <summary>
+    /// Örnek: ?status=waiting&amp;status=in_progress. Verilmeyen filtre uygulanmaz. En yeni başta gelir.
+    /// Sonraki sayfa için son satırın numarası before olarak gönderilir. "İlk 30'u atla" denseydi,
+    /// o sırada yeni iş emri açılınca satırlar kayar ve biri iki kez görünürdü.
+    /// </summary>
+    private static async Task<IResult> ListAsync(
+        string[]? status, string? search, DateOnly? from, DateOnly? to, int? before, int? limit, AppDbContext db)
     {
         var workOrders = db.WorkOrders.AsQueryable();
         if (status is { Length: > 0 })
@@ -70,9 +77,32 @@ public static class WorkOrderEndpoints
             workOrders = workOrders.Where(w => statuses.Contains(w.Status));
         }
 
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var name = SearchText.Normalize(search);
+            var plate = Vehicle.NormalizePlate(search);
+            int? number = int.TryParse(search, out var parsed) ? parsed : null;
+            workOrders = workOrders.Where(w =>
+                w.Number == number
+                || (plate != "" && db.Vehicles.Any(v => v.Id == w.VehicleId && v.Plate.Contains(plate)))
+                || db.Customers.Any(c => c.Id == w.CustomerId
+                    && c.FullName.Replace("İ", "i").Replace("I", "i").Replace("ı", "i").ToLower().Contains(name)));
+        }
+        if (from is { } firstDay)
+        {
+            var start = TurkeyTime.StartOfDay(firstDay);
+            workOrders = workOrders.Where(w => w.CreatedAt >= start);
+        }
+        if (to is { } lastDay && lastDay < DateOnly.MaxValue)
+        {
+            var end = TurkeyTime.StartOfDay(lastDay.AddDays(1)); // son gün de dahil
+            workOrders = workOrders.Where(w => w.CreatedAt < end);
+        }
+        if (before is not null) workOrders = workOrders.Where(w => w.Number < before);
+
         return Results.Ok(await workOrders
             .OrderByDescending(w => w.Number)
-            .Take(MaxResults)
+            .Take(Math.Clamp(limit ?? MaxResults, 1, MaxResults))
             .SelectSummary(db)
             .ToListAsync());
     }
@@ -128,6 +158,7 @@ public static class WorkOrderEndpoints
             Status = WorkOrderStatus.Waiting,
             Complaint = request.Complaint.Trim(),
             OdometerKm = request.OdometerKm,
+            EstimatedDeliveryOn = request.EstimatedDeliveryOn,
         };
         db.Add(workOrder);
         db.Add(NewStatusChange(workOrder, null, currentUser));
@@ -147,6 +178,7 @@ public static class WorkOrderEndpoints
             workOrder.Complaint = request.Complaint.Trim();
             workOrder.Diagnosis = string.IsNullOrWhiteSpace(request.Diagnosis) ? null : request.Diagnosis.Trim();
             workOrder.OdometerKm = request.OdometerKm;
+            workOrder.EstimatedDeliveryOn = request.EstimatedDeliveryOn;
             workOrder.AssignedUserId = request.AssignedUserId;
             return null;
         });

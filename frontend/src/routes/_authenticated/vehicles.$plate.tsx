@@ -194,7 +194,7 @@ function NewWorkOrder({
       }),
     onSuccess: (order) => {
       queryClient.setQueryData(['work-orders', order.id], order)
-      queryClient.invalidateQueries({ queryKey: ['work-orders', 'open'] })
+      queryClient.invalidateQueries({ queryKey: ['work-orders'] })
       queryClient.invalidateQueries({ queryKey: ['vehicle-history'] })
       queryClient.invalidateQueries({ queryKey: ['customers'] })
       navigate({ to: '/work-orders/$id', params: { id: order.id } })

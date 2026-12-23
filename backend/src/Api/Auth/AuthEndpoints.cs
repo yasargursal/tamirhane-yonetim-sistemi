@@ -11,7 +11,7 @@ public record LoginRequest(
     [Required, MaxLength(50)] string Username,
     [Required, MaxLength(128)] string Password);
 
-public record MeResponse(Guid Id, string FullName, string Username, UserRole Role, string ShopName);
+public record MeResponse(Guid Id, string FullName, string Username, UserRole Role, string ShopName, string? ShopPhone);
 
 public static class AuthEndpoints
 {
@@ -45,7 +45,7 @@ public static class AuthEndpoints
     private static async Task<MeResponse> GetMeAsync(AppDbContext db, CurrentUser currentUser)
     {
         var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == currentUser.Id);
-        var shopName = await db.Shops.Select(s => s.Name).SingleAsync(); // filtre yalnızca kendi dükkanını bırakır
-        return new MeResponse(user.Id, user.FullName, user.Username, user.Role, shopName);
+        var shop = await db.Shops.AsNoTracking().SingleAsync(); // filtre yalnızca kendi dükkanını bırakır
+        return new MeResponse(user.Id, user.FullName, user.Username, user.Role, shop.Name, shop.Phone);
     }
 }

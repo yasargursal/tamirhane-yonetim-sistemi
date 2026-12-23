@@ -21,7 +21,9 @@ import { Route as AuthenticatedCustomersIdRouteImport } from './routes/_authenti
 import { Route as AuthenticatedPartsIndexRouteImport } from './routes/_authenticated/parts.index'
 import { Route as AuthenticatedPartsIdRouteImport } from './routes/_authenticated/parts.$id'
 import { Route as AuthenticatedVehiclesPlateRouteImport } from './routes/_authenticated/vehicles.$plate'
+import { Route as AuthenticatedWorkOrdersIndexRouteImport } from './routes/_authenticated/work-orders.index'
 import { Route as AuthenticatedWorkOrdersIdRouteImport } from './routes/_authenticated/work-orders.$id'
+import { Route as AuthenticatedWorkOrdersIdPrintRouteImport } from './routes/_authenticated/work-orders.$id_.print'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -87,10 +89,22 @@ const AuthenticatedVehiclesPlateRoute =
     path: '/vehicles/$plate',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedWorkOrdersIndexRoute =
+  AuthenticatedWorkOrdersIndexRouteImport.update({
+    id: '/work-orders/',
+    path: '/work-orders/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedWorkOrdersIdRoute =
   AuthenticatedWorkOrdersIdRouteImport.update({
     id: '/work-orders/$id',
     path: '/work-orders/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedWorkOrdersIdPrintRoute =
+  AuthenticatedWorkOrdersIdPrintRouteImport.update({
+    id: '/work-orders/$id_/print',
+    path: '/work-orders/$id/print',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 
@@ -107,6 +121,8 @@ export interface FileRoutesByFullPath {
   '/accounts/': typeof AuthenticatedAccountsIndexRoute
   '/customers/': typeof AuthenticatedCustomersIndexRoute
   '/parts/': typeof AuthenticatedPartsIndexRoute
+  '/work-orders/': typeof AuthenticatedWorkOrdersIndexRoute
+  '/work-orders/$id/print': typeof AuthenticatedWorkOrdersIdPrintRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
@@ -121,6 +137,8 @@ export interface FileRoutesByTo {
   '/accounts': typeof AuthenticatedAccountsIndexRoute
   '/customers': typeof AuthenticatedCustomersIndexRoute
   '/parts': typeof AuthenticatedPartsIndexRoute
+  '/work-orders': typeof AuthenticatedWorkOrdersIndexRoute
+  '/work-orders/$id/print': typeof AuthenticatedWorkOrdersIdPrintRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -137,6 +155,8 @@ export interface FileRoutesById {
   '/_authenticated/accounts/': typeof AuthenticatedAccountsIndexRoute
   '/_authenticated/customers/': typeof AuthenticatedCustomersIndexRoute
   '/_authenticated/parts/': typeof AuthenticatedPartsIndexRoute
+  '/_authenticated/work-orders/': typeof AuthenticatedWorkOrdersIndexRoute
+  '/_authenticated/work-orders/$id_/print': typeof AuthenticatedWorkOrdersIdPrintRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -153,6 +173,8 @@ export interface FileRouteTypes {
     | '/accounts/'
     | '/customers/'
     | '/parts/'
+    | '/work-orders/'
+    | '/work-orders/$id/print'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
@@ -167,6 +189,8 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/customers'
     | '/parts'
+    | '/work-orders'
+    | '/work-orders/$id/print'
   id:
     | '__root__'
     | '/_authenticated'
@@ -182,6 +206,8 @@ export interface FileRouteTypes {
     | '/_authenticated/accounts/'
     | '/_authenticated/customers/'
     | '/_authenticated/parts/'
+    | '/_authenticated/work-orders/'
+    | '/_authenticated/work-orders/$id_/print'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -275,11 +301,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVehiclesPlateRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/work-orders/': {
+      id: '/_authenticated/work-orders/'
+      path: '/work-orders'
+      fullPath: '/work-orders/'
+      preLoaderRoute: typeof AuthenticatedWorkOrdersIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/work-orders/$id': {
       id: '/_authenticated/work-orders/$id'
       path: '/work-orders/$id'
       fullPath: '/work-orders/$id'
       preLoaderRoute: typeof AuthenticatedWorkOrdersIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/work-orders/$id_/print': {
+      id: '/_authenticated/work-orders/$id_/print'
+      path: '/work-orders/$id/print'
+      fullPath: '/work-orders/$id/print'
+      preLoaderRoute: typeof AuthenticatedWorkOrdersIdPrintRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
   }
@@ -297,6 +337,8 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAccountsIndexRoute: typeof AuthenticatedAccountsIndexRoute
   AuthenticatedCustomersIndexRoute: typeof AuthenticatedCustomersIndexRoute
   AuthenticatedPartsIndexRoute: typeof AuthenticatedPartsIndexRoute
+  AuthenticatedWorkOrdersIndexRoute: typeof AuthenticatedWorkOrdersIndexRoute
+  AuthenticatedWorkOrdersIdPrintRoute: typeof AuthenticatedWorkOrdersIdPrintRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -311,6 +353,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountsIndexRoute: AuthenticatedAccountsIndexRoute,
   AuthenticatedCustomersIndexRoute: AuthenticatedCustomersIndexRoute,
   AuthenticatedPartsIndexRoute: AuthenticatedPartsIndexRoute,
+  AuthenticatedWorkOrdersIndexRoute: AuthenticatedWorkOrdersIndexRoute,
+  AuthenticatedWorkOrdersIdPrintRoute: AuthenticatedWorkOrdersIdPrintRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
