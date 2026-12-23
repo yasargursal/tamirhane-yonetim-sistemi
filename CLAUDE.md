@@ -67,6 +67,7 @@ Arayüz kuralları:
 
 - Shadcn Admin'den yalnızca ayar dosyaları ve `components/ui` alındı. Demo sayfaları ve yan menü alınmadı. Yeni bir bileşen gerekirse aynı yerden eklenir.
 - Sayfa düzeni önce telefona göre yapılır. Bölümler telefonda alt menüde, geniş ekranda sol menüdedir. Dokunulan öğeler en az 44 piksel yüksekliğindedir. Açık tema varsayılandır, koyu tema kullanıcı menüsünden seçilir ve cihazda hatırlanır (Yaşar siyah görünümü beğenmedi).
+- Uygulama telefonun ana ekranına eklenebilir (`public/manifest.webmanifest`). Çevrimdışı çalışmaz, çünkü eski stok ve borç bilgisi göstermek yanıltıcı olur. Uygulamanın adı değişirse `index.html`, bu dosya ve giriş ekranı birlikte güncellenir.
 - API çağrıları `src/lib/api.ts`, sorgular `src/lib/queries.ts` üzerinden yapılır. Sunucu verisi TanStack Query'de tutulur.
 - Bir konuya ait formlar `src/features/<konu>` içindedir. İş emrini değiştiren her işlem `useChangeOrder` üzerinden yapılır; hata olsa da ekran sunucudaki son hali yeniden çeker.
 - Başarılı her değişiklikte "Kaydedildi" bildirimi `main.tsx` içinden kendiliğinden çıkar. İstemeyen işlem `meta: { silent: true }` yazar. Hatalar bildirimle değil, formun içinde gösterilir.
