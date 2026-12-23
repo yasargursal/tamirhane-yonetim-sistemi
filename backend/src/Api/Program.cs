@@ -32,6 +32,11 @@ builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.C
 
 builder.AddDemoMode();
 
+// Uygulamanın önünde birden çok vekil varsa X-Forwarded-For'un son değeri ziyaretçi değil, aradaki vekildir.
+// O zaman ziyaretçinin IP'sini tek başına taşıyan başlığın adı verilir (Cloudflare'de CF-Connecting-IP).
+if (builder.Configuration["ReverseProxy:ClientIpHeader"] is { Length: > 0 } clientIpHeader)
+    builder.Services.Configure<ForwardedHeadersOptions>(options => options.ForwardedForHeaderName = clientIpHeader);
+
 var app = builder.Build();
 
 // Tabloları güncelle ve şifre verildiyse uydurma veriyi yükle. Geliştirmede her açılışta çalışır.

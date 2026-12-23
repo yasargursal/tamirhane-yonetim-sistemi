@@ -27,6 +27,34 @@ public class HostingTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Login_limit_counts_each_visitor_behind_the_proxy_separately()
+    {
+        await using var factory = api.CreateFactory(loginAttemptsPerMinute: 2).WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("FORWARDEDHEADERS_ENABLED", "true");
+            builder.UseSetting("ReverseProxy:ClientIpHeader", "CF-Connecting-IP");
+        });
+        var client = ApiFixture.CreateClient(factory);
+        async Task<HttpStatusCode> TryAsync(string visitor, string proxy)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+            {
+                Content = JsonContent.Create(new { username = "x", password = "y" }),
+            };
+            request.Headers.Add("CF-Connecting-IP", visitor);
+            request.Headers.Add("X-Forwarded-For", $"{visitor}, {proxy}");
+            return (await client.SendAsync(request)).StatusCode;
+        }
+
+        // Aynı ziyaretçi her seferinde başka bir vekilden gelse de sınıra takılır.
+        Assert.Equal(HttpStatusCode.Unauthorized, await TryAsync("203.0.113.5", "10.0.0.1"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await TryAsync("203.0.113.5", "10.0.0.2"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await TryAsync("203.0.113.5", "10.0.0.3"));
+        // Aynı vekilden gelen başka ziyaretçi etkilenmez.
+        Assert.Equal(HttpStatusCode.Unauthorized, await TryAsync("203.0.113.6", "10.0.0.3"));
+    }
+
+    [Fact]
     public void Hosting_style_database_url_is_understood()
     {
         var parsed = new Npgsql.NpgsqlConnectionStringBuilder(

@@ -1,5 +1,7 @@
 # Tamirhane Yönetim Sistemi
 
+**Canlı demo:** https://tamirhane-demo.onrender.com (şifre gerekmez, giriş ekranından bir rol seç). Ücretsiz sunucu kullanılmadığında uyur, ilk açılış bir dakika kadar sürebilir. Veriler uydurmadır ve her gün başa döner.
+
 Oto tamirhaneleri için sade bir yönetim sistemi. Küçük dükkanlarda defterde ve hafızada duran iki soruya cevap verir: **"Bu araca geçen sefer ne yaptık?"** ve **"Kimin ne kadar borcu var?"**
 
 ![Ana sayfa: dükkandaki araçlar ve durumları](docs/ana-sayfa.png)

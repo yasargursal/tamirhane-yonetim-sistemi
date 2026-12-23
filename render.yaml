@@ -19,3 +19,5 @@ services:
         value: "true" # ücretsiz planda ayrı migration adımı yok
       - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
         value: "true"
+      - key: ReverseProxy__ClientIpHeader
+        value: CF-Connecting-IP # Render'ın önünde Cloudflare ve kendi vekilleri var
