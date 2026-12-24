@@ -9,6 +9,7 @@ import {
 } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
 import { ChoiceField, FormActions, TextField } from '@/components/field'
+import { NumberField } from '@/components/number-field'
 import { paymentMethods } from './payment-methods'
 
 type Props = { account: Account; onClose: () => void }
@@ -69,11 +70,11 @@ export function PaymentForm({ account, onClose }: Props) {
         onChange={setPaid}
       />
       {paid === 'some' && (
-        <TextField
-          label='Alınan tutar (TL)'
-          inputMode='decimal'
+        <NumberField
+          label='Alınan tutar'
+          suffix='TL'
           value={amountText}
-          onChange={(e) => setAmountText(e.target.value)}
+          onChange={setAmountText}
           autoFocus
           error={
             showErrors &&
@@ -178,11 +179,11 @@ export function CorrectionForm({ account, onClose }: Props) {
         value={direction}
         onChange={setDirection}
       />
-      <TextField
-        label='Tutar (TL)'
-        inputMode='decimal'
+      <NumberField
+        label='Tutar'
+        suffix='TL'
         value={amountText}
-        onChange={(e) => setAmountText(e.target.value)}
+        onChange={setAmountText}
         error={showErrors && !valid && 'Tutarı rakamla yaz, örnek: 1250,50'}
       />
       <TextField

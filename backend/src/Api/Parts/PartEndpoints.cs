@@ -14,7 +14,8 @@ public record CreatePartRequest(
     [Required, MaxLength(20)] string Unit,
     [Range(0, 9_999_999), DecimalPlaces(2)] decimal SalePrice,
     [Range(0, 99_999), DecimalPlaces(3)] decimal MinQuantity = 0,
-    [Range(0, 99_999), DecimalPlaces(3)] decimal InitialQuantity = 0);
+    [Range(0, 99_999), DecimalPlaces(3)] decimal InitialQuantity = 0,
+    [Range(0, 9_999_999), DecimalPlaces(2)] decimal? PurchasePrice = null);
 
 public record UpdatePartRequest(
     [Required, MaxLength(100)] string Name,
@@ -24,7 +25,13 @@ public record UpdatePartRequest(
     [Required, Range(0, 99_999), DecimalPlaces(3)] decimal? MinQuantity,
     [Required] bool? IsActive);
 
-public record PurchaseRequest([Range(0.001, 99_999), DecimalPlaces(3)] decimal Quantity, [MaxLength(500)] string? Note);
+/// <summary>UnitCost yazılırsa parçanın alış fiyatı da güncellenir, boşsa eskisi kalır.</summary>
+public record PurchaseRequest(
+    [Range(0.001, 99_999), DecimalPlaces(3)] decimal Quantity,
+    [Range(0, 9_999_999), DecimalPlaces(2)] decimal? UnitCost,
+    [MaxLength(500)] string? Note);
+
+public record PartCost([Range(0, 9_999_999), DecimalPlaces(2)] decimal? PurchasePrice);
 
 public record StockCorrectionRequest(
     [Range(-99_999, 99_999), DecimalPlaces(3)] decimal QuantityChange,
@@ -50,6 +57,9 @@ public static class PartEndpoints
         group.MapGet("/{id:guid}", GetAsync);
         group.MapPost("/", CreateAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
         group.MapPut("/{id:guid}", UpdateAsync).RequireAuthorization(AuthSetup.OwnerOnly);
+        // Alış fiyatı PartResponse'a eklenmez: o yanıtı usta ve kasiyer de alır.
+        group.MapGet("/{id:guid}/cost", GetCostAsync).RequireAuthorization(AuthSetup.OwnerOnly);
+        group.MapPut("/{id:guid}/cost", UpdateCostAsync).RequireAuthorization(AuthSetup.OwnerOnly);
         group.MapGet("/{id:guid}/movements", ListMovementsAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
         group.MapPost("/{id:guid}/purchases", PurchaseAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
         group.MapPost("/{id:guid}/corrections", CorrectAsync).RequireAuthorization(AuthSetup.OwnerOnly);
@@ -87,6 +97,7 @@ public static class PartEndpoints
             Unit = request.Unit.Trim(),
             SalePrice = request.SalePrice,
             MinQuantity = request.MinQuantity,
+            PurchasePrice = request.PurchasePrice,
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -94,7 +105,7 @@ public static class PartEndpoints
         await db.SaveChangesAsync();
         if (request.InitialQuantity > 0)
         {
-            await stock.TryChangeAsync(part.Id, request.InitialQuantity, StockMovementReason.Purchase, note: "İlk stok");
+            await stock.TryChangeAsync(part.Id, request.InitialQuantity, StockMovementReason.Purchase, note: "İlk stok", unitCost: request.PurchasePrice);
             await db.SaveChangesAsync();
         }
         await transaction.CommitAsync();
@@ -114,6 +125,22 @@ public static class PartEndpoints
         part.SalePrice = request.SalePrice!.Value;
         part.MinQuantity = request.MinQuantity!.Value;
         part.IsActive = request.IsActive!.Value;
+        await db.SaveChangesAsync();
+        return Results.Ok(await ReadAsync(id, db));
+    }
+
+    private static async Task<IResult> GetCostAsync(Guid id, AppDbContext db) =>
+        await db.Parts.Where(p => p.Id == id).Select(p => new PartCost(p.PurchasePrice)).SingleOrDefaultAsync() is { } cost
+            ? Results.Ok(cost)
+            : PartNotFound();
+
+    /// <summary>Yalnızca bundan sonra eklenecek satırları etkiler. Eski iş emirlerinin kârı değişmez.</summary>
+    private static async Task<IResult> UpdateCostAsync(Guid id, PartCost request, AppDbContext db)
+    {
+        var part = await db.Parts.SingleOrDefaultAsync(p => p.Id == id);
+        if (part is null) return PartNotFound();
+
+        part.PurchasePrice = request.PurchasePrice;
         await db.SaveChangesAsync();
         return Results.Ok(await ReadAsync(id, db));
     }
@@ -140,7 +167,7 @@ public static class PartEndpoints
     private static Task<IResult> PurchaseAsync(
         Guid id, PurchaseRequest request, [FromHeader(Name = Idempotency.Header)] Guid? key,
         AppDbContext db, CurrentUser currentUser, StockService stock) =>
-        ChangeStockAsync(id, key, request.Quantity, StockMovementReason.Purchase, request.Note, db, currentUser, stock);
+        ChangeStockAsync(id, key, request.Quantity, StockMovementReason.Purchase, request.Note, db, currentUser, stock, request.UnitCost);
 
     private static async Task<IResult> CorrectAsync(
         Guid id, StockCorrectionRequest request, [FromHeader(Name = Idempotency.Header)] Guid? key,
@@ -151,7 +178,7 @@ public static class PartEndpoints
 
     private static async Task<IResult> ChangeStockAsync(
         Guid id, Guid? key, decimal change, StockMovementReason reason, string? note,
-        AppDbContext db, CurrentUser currentUser, StockService stock)
+        AppDbContext db, CurrentUser currentUser, StockService stock, decimal? unitCost = null)
     {
         if (key is null) return Idempotency.KeyMissing();
 
@@ -167,11 +194,14 @@ public static class PartEndpoints
 
         var earlier = await db.StockMovements.AsNoTracking().SingleOrDefaultAsync(m => m.IdempotencyKey == key);
         if (earlier is not null)
-            return earlier.PartId == id && earlier.Reason == reason && earlier.QuantityChange == change
+            return earlier.PartId == id && earlier.Reason == reason && earlier.QuantityChange == change && earlier.UnitCost == unitCost
                 ? Results.Ok(await ReadAsync(id, db))
                 : Idempotency.KeyReused();
 
-        if (!await stock.TryChangeAsync(id, change, reason, note: note, idempotencyKey: key)) return Problems.Conflict("Stok sıfırın altına düşemez.");
+        if (!await stock.TryChangeAsync(id, change, reason, note: note, idempotencyKey: key, unitCost: unitCost))
+            return Problems.Conflict("Stok sıfırın altına düşemez.");
+        if (unitCost is not null)
+            await db.Parts.Where(p => p.Id == id).ExecuteUpdateAsync(set => set.SetProperty(p => p.PurchasePrice, unitCost));
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return Results.Ok(await ReadAsync(id, db));

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays,
+  cleanDecimal,
   formatDate,
   formatNumber,
   formatPlate,
   formatWeek,
   formatWeekday,
+  groupDigits,
   isoDate,
   normalizePlate,
   parseNumber,
@@ -82,3 +84,23 @@ it.each([0, 4.5, 1250, 1234.567, 15000])(
     expect(parseNumber(formatNumber(value), 3)).toBe(value)
   }
 )
+
+it.each([
+  ['12abc', '12'],
+  ['1.250,50', '1.250,50'],
+  ['4,5,5', '4,55'],
+  ['₺900', '900'],
+  ['abc', ''],
+])('fiyat alanına "%s" yazılınca "%s" kalır', (text, expected) => {
+  expect(cleanDecimal(text)).toBe(expected)
+})
+
+it.each([
+  ['125', '125'],
+  ['1250', '1.250'],
+  ['125.0004', '1.250.004'],
+  ['85 bin', '85'],
+  ['', ''],
+])('kilometre alanına "%s" yazılınca "%s" görünür', (text, expected) => {
+  expect(groupDigits(text)).toBe(expected)
+})

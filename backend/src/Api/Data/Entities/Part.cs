@@ -10,5 +10,8 @@ public class Part : ShopEntity
     public decimal QuantityOnHand { get; set; }
     public decimal MinQuantity { get; set; }
     public decimal SalePrice { get; set; }
+
+    /// <summary>Son alış fiyatı. Boşsa bilinmiyor. Yalnızca patron görür, ortak yanıtlara eklenmez.</summary>
+    public decimal? PurchasePrice { get; set; }
     public bool IsActive { get; set; } = true;
 }

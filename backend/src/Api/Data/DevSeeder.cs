@@ -49,9 +49,9 @@ public static class DevSeeder
             new Appointment { ShopId = shop.Id, VehicleId = alisCar.Id, ScheduledOn = today.AddDays(1), ScheduledTime = new(10, 30), Complaint = "Fren balatası değişecek" });
 
         // Eldeki miktar = alım - kullanım. Yağ: 20 - 4,5 = 15,5
-        var oil = new Part { ShopId = shop.Id, Name = "Motor yağı 5W-30", Code = "YAG-530", Unit = "litre", QuantityOnHand = 15.5m, MinQuantity = 10, SalePrice = 400 };
-        var filter = new Part { ShopId = shop.Id, Name = "Yağ filtresi", Code = "FLT-001", Unit = "adet", QuantityOnHand = 4, MinQuantity = 2, SalePrice = 350 };
-        var brakePad = new Part { ShopId = shop.Id, Name = "Ön fren balatası", Code = "BLT-001", Unit = "takım", QuantityOnHand = 1, MinQuantity = 2, SalePrice = 1500 };
+        var oil = new Part { ShopId = shop.Id, Name = "Motor yağı 5W-30", Code = "YAG-530", Unit = "litre", QuantityOnHand = 15.5m, MinQuantity = 10, SalePrice = 400, PurchasePrice = 280 };
+        var filter = new Part { ShopId = shop.Id, Name = "Yağ filtresi", Code = "FLT-001", Unit = "adet", QuantityOnHand = 4, MinQuantity = 2, SalePrice = 350, PurchasePrice = 220 };
+        var brakePad = new Part { ShopId = shop.Id, Name = "Ön fren balatası", Code = "BLT-001", Unit = "takım", QuantityOnHand = 1, MinQuantity = 2, SalePrice = 1500, PurchasePrice = 1050 };
         db.AddRange(oil, filter, brakePad);
         db.AddRange(
             Purchase(oil, owner, 20),
@@ -111,13 +111,13 @@ public static class DevSeeder
     private static StockMovement Purchase(Part part, User user, decimal quantity) => new()
     {
         ShopId = part.ShopId, PartId = part.Id, UserId = user.Id,
-        QuantityChange = quantity, Reason = StockMovementReason.Purchase,
+        QuantityChange = quantity, Reason = StockMovementReason.Purchase, UnitCost = part.PurchasePrice,
     };
 
     private static WorkOrderItem PartItem(WorkOrder order, Part part, decimal quantity) => new()
     {
         ShopId = order.ShopId, WorkOrderId = order.Id, Type = WorkOrderItemType.Part, PartId = part.Id,
-        Description = part.Name, Quantity = quantity, UnitPrice = part.SalePrice,
+        Description = part.Name, Quantity = quantity, UnitPrice = part.SalePrice, UnitCost = part.PurchasePrice,
     };
 
     private static WorkOrderItem Labor(WorkOrder order, string description, decimal price) => new()

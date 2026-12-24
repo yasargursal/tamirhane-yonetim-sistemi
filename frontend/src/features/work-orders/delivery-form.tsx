@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { formatMoney, parseNumber } from '@/lib/format'
 import { type PaymentMethod, type WorkOrder } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
-import { ChoiceField, FormActions, TextField } from '@/components/field'
+import { ChoiceField, FormActions } from '@/components/field'
+import { NumberField } from '@/components/number-field'
 import { paymentMethods } from '@/features/accounts/payment-methods'
 import { useChangeOrder } from './use-change-order'
 
@@ -55,11 +56,11 @@ export function DeliveryForm({ order }: { order: WorkOrder }) {
             onChange={setPaid}
           />
           {paid === 'some' && (
-            <TextField
-              label='Alınan tutar (TL)'
-              inputMode='decimal'
+            <NumberField
+              label='Alınan tutar'
+              suffix='TL'
               value={amountText}
-              onChange={(e) => setAmountText(e.target.value)}
+              onChange={setAmountText}
               autoFocus
               error={
                 showErrors &&

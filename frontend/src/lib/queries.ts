@@ -14,6 +14,8 @@ import {
   type Debtor,
   type Me,
   type Part,
+  type Profit,
+  type ProfitTotals,
   type StatusChange,
   type StockMovement,
   type User,
@@ -148,6 +150,15 @@ export const partQuery = (id: string) =>
     queryFn: () => api<Part>(`/parts/${encodeURIComponent(id)}`),
   })
 
+export const partCostQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['parts', 'cost', id],
+    queryFn: () =>
+      api<{ purchasePrice: number | null }>(
+        `/parts/${encodeURIComponent(id)}/cost`
+      ),
+  })
+
 export const stockMovementsQuery = (partId: string) =>
   queryOptions({
     queryKey: ['parts', 'movements', partId],
@@ -165,6 +176,19 @@ export const collectionsQuery = queryOptions({
   queryKey: ['accounts', 'collections'],
   queryFn: () => api<Collections>('/collections'),
 })
+
+// Anahtarlar 'work-orders' ile başlar: iş emri değişince veya teslim edilince yenilenir.
+export const profitQuery = queryOptions({
+  queryKey: ['work-orders', 'profit'],
+  queryFn: () => api<Profit>('/profit'),
+})
+
+export const orderProfitQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['work-orders', id, 'profit'],
+    queryFn: () =>
+      api<ProfitTotals>(`/work-orders/${encodeURIComponent(id)}/profit`),
+  })
 
 export const accountQuery = (customerId: string) =>
   queryOptions({

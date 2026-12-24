@@ -1,12 +1,13 @@
 import { useDeferredValue, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import { formatPlate, normalizePlate } from '@/lib/format'
+import { joinPlate, plateError, splitPlate } from '@/lib/plate'
 import { customersQuery } from '@/lib/queries'
 import { type Customer, type VehicleHistory } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/error-message'
 import { ChoiceField, FormActions, TextField } from '@/components/field'
+import { PlateField } from '@/components/plate-field'
 
 type Vehicle = VehicleHistory['vehicle']
 
@@ -29,7 +30,7 @@ export function VehicleForm({
   onDone?: (vehicle: Vehicle) => void
   onCancel?: () => void
 }) {
-  const [plate, setPlate] = useState(formatPlate(initialPlate))
+  const [plate, setPlate] = useState(splitPlate(initialPlate))
   const [kind, setKind] = useState<'new' | 'existing'>(
     current || fixedOwner ? 'existing' : 'new'
   )
@@ -66,7 +67,7 @@ export function VehicleForm({
           method: current ? 'PUT' : 'POST',
           body: {
             customerId: owner.id,
-            plate: normalizePlate(plate),
+            plate: joinPlate(plate),
             brand: brand.trim() || null,
             model: model.trim() || null,
             year: year ? Number(year) : null,
@@ -88,20 +89,18 @@ export function VehicleForm({
     event.preventDefault()
     setShowErrors(true)
     const hasCustomer = kind === 'existing' ? customer : fullName.trim()
-    if (!validYear || !normalizePlate(plate) || !hasCustomer) return
+    if (!validYear || plateError(plate) || !hasCustomer) return
     save.mutate()
   }
 
   return (
     <form onSubmit={submit} className='space-y-5' noValidate>
       {(current || fixedOwner) && (
-        <TextField
+        <PlateField
           label='Plaka'
           value={plate}
-          onChange={(e) => setPlate(e.target.value)}
-          maxLength={20}
-          autoCapitalize='characters'
-          error={showErrors && !normalizePlate(plate) && 'Plakayı yaz.'}
+          onChange={setPlate}
+          showErrors={showErrors}
         />
       )}
       {!fixedOwner && (
@@ -177,7 +176,7 @@ export function VehicleForm({
           label='Yıl'
           inputMode='numeric'
           value={year}
-          onChange={(e) => setYear(e.target.value.trim())}
+          onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))}
           maxLength={4}
           error={showErrors && !validYear && 'Yılı 4 haneli yaz.'}
         />

@@ -3,6 +3,9 @@ import { formatNumber, parseNumber } from '@/lib/format'
 import { type Part } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
 import { FormActions, TextField } from '@/components/field'
+import { NumberField } from '@/components/number-field'
+import { parseCost } from './parse-cost'
+import { CostField } from './part-cost'
 import { useChangePart } from './use-change-part'
 
 const maxPrice = 9_999_999
@@ -24,13 +27,16 @@ export function PartForm({
   const [price, setPrice] = useState(part ? formatNumber(part.salePrice) : '')
   const [minimum, setMinimum] = useState(formatNumber(part?.minQuantity ?? 0))
   const [initial, setInitial] = useState('0')
+  const [costText, setCostText] = useState('')
   const [showErrors, setShowErrors] = useState(false)
   const save = useChangePart(part?.id ?? null, onDone)
 
   const salePrice = parseNumber(price, 2)
   const minQuantity = parseNumber(minimum, 3)
   const initialQuantity = parseNumber(initial, 3)
+  const purchasePrice = parseCost(costText)
   const errors = {
+    cost: purchasePrice === undefined,
     name: !name.trim() && 'Parçanın adını yaz.',
     unit: !unit.trim() && 'Birimi yaz, örnek: adet',
     price:
@@ -58,7 +64,10 @@ export function PartForm({
     save.mutate(
       part
         ? { method: 'PUT', body: { ...common, isActive: part.isActive } }
-        : { method: 'POST', body: { ...common, initialQuantity } }
+        : {
+            method: 'POST',
+            body: { ...common, initialQuantity, purchasePrice },
+          }
     )
   }
 
@@ -96,28 +105,34 @@ export function PartForm({
             <option key={value} value={value} />
           ))}
         </datalist>
-        <TextField
-          label='Satış fiyatı (TL)'
-          inputMode='decimal'
+        <NumberField
+          label='Satış fiyatı'
+          suffix='TL'
           value={price}
-          onChange={(e) => setPrice(e.target.value)}
+          onChange={setPrice}
           error={showErrors && errors.price}
         />
-        <TextField
+        <NumberField
           label='En az olması gereken'
-          inputMode='decimal'
           value={minimum}
-          onChange={(e) => setMinimum(e.target.value)}
+          onChange={setMinimum}
           error={showErrors && errors.minimum}
         />
         {!part && (
-          <TextField
-            label='Şu an eldeki miktar'
-            inputMode='decimal'
-            value={initial}
-            onChange={(e) => setInitial(e.target.value)}
-            error={showErrors && errors.initial}
-          />
+          <>
+            <NumberField
+              label='Şu an eldeki miktar'
+              value={initial}
+              onChange={setInitial}
+              error={showErrors && errors.initial}
+            />
+            <CostField
+              label='Alış fiyatı (isteğe bağlı)'
+              value={costText}
+              onChange={setCostText}
+              showErrors={showErrors}
+            />
+          </>
         )}
       </div>
       {save.error && <ErrorMessage>{save.error.message}</ErrorMessage>}

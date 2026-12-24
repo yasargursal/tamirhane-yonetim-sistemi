@@ -242,6 +242,7 @@ public static class WorkOrderEndpoints
                 Description = part.Name,
                 Quantity = request.Quantity,
                 UnitPrice = part.SalePrice,
+                UnitCost = part.PurchasePrice,
             };
             db.Add(item);
             return await stock.TryChangeAsync(part.Id, -request.Quantity, StockMovementReason.WorkOrder, item.Id)

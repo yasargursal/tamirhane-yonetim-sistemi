@@ -4,7 +4,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft, Pencil, Plus, Printer, Stethoscope, X } from 'lucide-react'
 import { ApiError } from '@/lib/api'
 import { formatDate, formatMoney, formatNumber } from '@/lib/format'
-import { meQuery, workOrderQuery } from '@/lib/queries'
+import { meQuery, orderProfitQuery, workOrderQuery } from '@/lib/queries'
 import { type WorkOrder, type WorkOrderStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ import { ChoiceField } from '@/components/field'
 import { PhoneButton } from '@/components/phone-button'
 import { Plate } from '@/components/plate'
 import { StatusBadge } from '@/components/status-badge'
+import { ProfitBreakdown } from '@/features/profit/profit-breakdown'
 import { DeliveryForm } from '@/features/work-orders/delivery-form'
 import { LaborForm, PartForm } from '@/features/work-orders/item-forms'
 import { EstimatedDelivery } from '@/features/work-orders/order-list'
@@ -95,6 +96,9 @@ function OrderDetail({ order }: { order: WorkOrder }) {
           </div>
         )}
       </div>
+      {me.role === 'owner' &&
+        order.status !== 'cancelled' &&
+        order.items.length > 0 && <OrderProfit id={order.id} />}
       <StatusHistory orderId={order.id} />
     </>
   )
@@ -295,6 +299,40 @@ function Items({ order, open }: { order: WorkOrder; open: boolean }) {
         <LaborForm orderId={order.id} onClose={close} />
       )}
     </section>
+  )
+}
+
+/** Yalnızca patron. Ekranı müşteriye çeviren olursa görünmesin diye kapalı gelir. */
+function OrderProfit({ id }: { id: string }) {
+  const [open, setOpen] = useState(false)
+  const { data, error, refetch } = useQuery({
+    ...orderProfitQuery(id),
+    enabled: open,
+  })
+
+  if (!open)
+    return (
+      <Button
+        variant='outline'
+        className='h-11 bg-card'
+        onClick={() => setOpen(true)}
+      >
+        Kârı göster
+      </Button>
+    )
+  if (error) return <LoadError error={error} onRetry={refetch} />
+  if (!data) return <Skeleton className='h-48 w-full' />
+  return (
+    <div className='space-y-3 sm:max-w-md'>
+      <ProfitBreakdown label='Bu işin kârı' totals={data} />
+      <Button
+        variant='outline'
+        className='h-11 bg-card'
+        onClick={() => setOpen(false)}
+      >
+        Kârı gizle
+      </Button>
+    </div>
   )
 }
 

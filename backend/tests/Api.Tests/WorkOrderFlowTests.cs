@@ -265,8 +265,9 @@ public class WorkOrderFlowTests(ApiFixture api)
         var customerId = await CreateCustomerAsync(client, "Plaka Deneme");
 
         await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate = "06 xyz 456" }, HttpStatusCode.Conflict);
-        await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate = "34 A*C 1" }, HttpStatusCode.BadRequest);
-        await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate = " - " }, HttpStatusCode.BadRequest);
+        string[] invalid = [" - ", "34 A*C 12", "82 ABC 123", "00 ABC 123", "34 123", "34 ABCD 12", "34 ABC 1", "34 A 123456", "ABC 123"];
+        foreach (var plate in invalid)
+            await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate }, HttpStatusCode.BadRequest);
     }
 
     [Theory]

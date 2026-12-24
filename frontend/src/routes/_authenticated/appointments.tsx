@@ -7,15 +7,16 @@ import {
   formatWeek,
   formatWeekday,
   isoDate,
-  normalizePlate,
   startOfWeek,
   today,
 } from '@/lib/format'
+import { emptyPlate, joinPlate, plateError } from '@/lib/plate'
 import { appointmentsQuery } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
 import { ChoiceField, FormActions, TextField } from '@/components/field'
+import { PlateField } from '@/components/plate-field'
 import { AppointmentList } from '@/features/appointments/appointment-list'
 import { WeekView } from '@/features/appointments/week-view'
 
@@ -163,18 +164,17 @@ function AppointmentsPage() {
 
 /** Randevu araca verilir. Plaka kayıtlı değilse araç sayfası önce müşteriyi ve aracı kaydettirir. */
 function PlateForm({ day, onCancel }: { day: string; onCancel: () => void }) {
-  const [value, setValue] = useState('')
+  const [value, setValue] = useState(emptyPlate)
   const [showErrors, setShowErrors] = useState(false)
   const navigate = useNavigate()
-  const plate = normalizePlate(value)
 
   function submit(event: FormEvent) {
     event.preventDefault()
     setShowErrors(true)
-    if (plate)
+    if (!plateError(value))
       navigate({
         to: '/vehicles/$plate',
-        params: { plate },
+        params: { plate: joinPlate(value) },
         search: { appointment: day },
       })
   }
@@ -185,15 +185,12 @@ function PlateForm({ day, onCancel }: { day: string; onCancel: () => void }) {
       noValidate
       className='space-y-5 rounded-xl border bg-card p-4 shadow-xs sm:p-5'
     >
-      <TextField
+      <PlateField
         label='Hangi araç gelecek?'
-        placeholder='34 ABC 123'
         value={value}
-        onChange={(e) => setValue(e.target.value)}
-        maxLength={20}
-        autoCapitalize='characters'
+        onChange={setValue}
+        showErrors={showErrors}
         autoFocus
-        error={showErrors && !plate && 'Plakayı yaz.'}
       />
       <FormActions submitLabel='Devam' pending={false} onCancel={onCancel} />
     </form>

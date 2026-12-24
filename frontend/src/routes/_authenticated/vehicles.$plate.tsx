@@ -13,8 +13,10 @@ import {
   formatMoney,
   formatNumber,
   isoDate,
+  normalizePlate,
   today,
 } from '@/lib/format'
+import { isPlate } from '@/lib/plate'
 import { appointmentsQuery, meQuery, vehicleHistoryQuery } from '@/lib/queries'
 import { type VehicleHistory, type WorkOrder } from '@/lib/types'
 import { Button } from '@/components/ui/button'
@@ -60,16 +62,20 @@ function VehiclePage() {
       {data ? (
         <History {...data} />
       ) : error instanceof ApiError && error.status === 404 ? (
-        <section className='space-y-5'>
-          <div>
-            <h2 className='text-lg font-semibold'>Bu plaka kayıtlı değil</h2>
-            <p className='text-muted-foreground'>
-              Plaka doğruysa aracı kaydet, sonra{' '}
-              {appointment ? 'randevuyu ver' : 'iş emrini aç'}.
-            </p>
-          </div>
-          <VehicleForm key={plate} plate={plate} submitLabel='Aracı kaydet' />
-        </section>
+        !isPlate(normalizePlate(plate)) ? (
+          <p>Bu plaka geçerli değil. Örnek: 34 ABC 123</p>
+        ) : (
+          <section className='space-y-5'>
+            <div>
+              <h2 className='text-lg font-semibold'>Bu plaka kayıtlı değil</h2>
+              <p className='text-muted-foreground'>
+                Plaka doğruysa aracı kaydet, sonra{' '}
+                {appointment ? 'randevuyu ver' : 'iş emrini aç'}.
+              </p>
+            </div>
+            <VehicleForm key={plate} plate={plate} submitLabel='Aracı kaydet' />
+          </section>
+        )
       ) : error ? (
         <LoadError error={error} onRetry={refetch} />
       ) : (

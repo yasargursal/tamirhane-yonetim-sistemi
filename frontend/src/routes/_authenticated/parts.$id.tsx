@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmAction } from '@/components/confirm-action'
 import { ErrorMessage, LoadError } from '@/components/error-message'
+import { PartCost } from '@/features/parts/part-cost'
 import { PartForm } from '@/features/parts/part-form'
 import { CorrectionForm, PurchaseForm } from '@/features/parts/stock-forms'
 import { useChangePart } from '@/features/parts/use-change-part'
@@ -82,6 +83,7 @@ function PartDetail({ part }: { part: Part }) {
           {formatMoney(part.salePrice)}
         </dd>
       </dl>
+      {me.role === 'owner' && form === null && <PartCost part={part} />}
       {form === 'purchase' && <PurchaseForm part={part} onClose={close} />}
       {form === 'correction' && <CorrectionForm part={part} onClose={close} />}
       {form === 'edit' && (

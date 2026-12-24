@@ -14,20 +14,38 @@ export function TextField({
   label,
   error,
   className,
+  suffix,
   ...props
-}: FieldProps & ComponentProps<'input'>) {
+}: FieldProps & {
+  /** Alanın sağında duran birim: TL, km */
+  suffix?: string
+} & ComponentProps<'input'>) {
   const id = useId()
   return (
     <div className={cn('space-y-2', className)}>
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        className='h-12 bg-card md:text-base'
-        autoComplete='off'
-        aria-invalid={!!error}
-        aria-describedby={error ? `${id}-error` : undefined}
-        {...props}
-      />
+      <div className='relative'>
+        <Input
+          id={id}
+          className={cn('h-12 bg-card md:text-base', suffix && 'pr-11')}
+          autoComplete='off'
+          aria-invalid={!!error}
+          aria-describedby={
+            [suffix && `${id}-suffix`, error && `${id}-error`]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+          {...props}
+        />
+        {suffix && (
+          <span
+            id={`${id}-suffix`}
+            className='pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted-foreground'
+          >
+            {suffix}
+          </span>
+        )}
+      </div>
       {error && (
         <div id={`${id}-error`}>
           <ErrorMessage>{error}</ErrorMessage>

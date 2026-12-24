@@ -4,6 +4,12 @@ public class Vehicle : ShopEntity
 {
     public const string PlatePattern = "^[A-Z0-9]+$";
 
+    /// <summary>
+    /// Türk plakası: il kodu 01-81, 1-3 harf, 2-5 rakam. Yeni kayıtta API denetler. Veritabanı kısıtı geniş
+    /// bırakıldı: yabancı plaka kabul edilmek istenirse yalnızca bu kural değişir.
+    /// </summary>
+    public const string TurkishPlatePattern = @"^(0[1-9]|[1-7][0-9]|8[01])[A-Z]{1,3}[0-9]{2,5}\z";
+
     public Guid CustomerId { get; set; }
 
     /// <summary>Boşluksuz ve büyük harfle: 34ABC123.</summary>

@@ -6,6 +6,7 @@ import { type Part } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/error-message'
 import { FormActions, TextField } from '@/components/field'
+import { NumberField } from '@/components/number-field'
 import { useChangeOrder } from './use-change-order'
 
 type Props = { orderId: string; onClose: () => void }
@@ -39,11 +40,11 @@ export function LaborForm({ orderId, onClose }: Props) {
         autoFocus
         error={showErrors && !description.trim() && 'Yapılan işi yaz.'}
       />
-      <TextField
-        label='Ücret (TL)'
-        inputMode='decimal'
+      <NumberField
+        label='Ücret'
+        suffix='TL'
         value={price}
-        onChange={(e) => setPrice(e.target.value)}
+        onChange={setPrice}
         error={
           showErrors &&
           unitPrice === null &&
@@ -93,11 +94,10 @@ export function PartForm({ orderId, onClose }: Props) {
           Değiştir
         </Button>
       </div>
-      <TextField
+      <NumberField
         label={`Miktar (${part.unit})`}
-        inputMode='decimal'
         value={quantity}
-        onChange={(e) => setQuantity(e.target.value)}
+        onChange={setQuantity}
         onFocus={(e) => e.target.select()}
         autoFocus
         error={showErrors && !amount && 'Miktarı rakamla yaz, örnek: 4,5'}

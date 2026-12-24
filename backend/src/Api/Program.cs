@@ -81,6 +81,7 @@ app.MapWorkOrderEndpoints();
 app.MapPartEndpoints();
 app.MapAccountEndpoints();
 app.MapCollectionEndpoints();
+app.MapProfitEndpoints();
 
 app.MapOpenApi().AllowAnonymous();
 app.MapScalarApiReference("/docs", options => options.WithTitle("Tamirhane API").DisableDefaultFonts()).AllowAnonymous();

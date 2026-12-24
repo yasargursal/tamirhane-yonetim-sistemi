@@ -10,6 +10,7 @@ import {
   TextAreaField,
   TextField,
 } from '@/components/field'
+import { NumberField } from '@/components/number-field'
 
 export type WorkOrderValues = {
   complaint: string
@@ -48,7 +49,7 @@ export function WorkOrderForm({
   const [complaint, setComplaint] = useState(initial?.complaint ?? '')
   const [diagnosis, setDiagnosis] = useState(initial?.diagnosis ?? '')
   const [odometer, setOdometer] = useState(
-    initial?.odometerKm?.toString() ?? ''
+    initial?.odometerKm == null ? '' : formatNumber(initial.odometerKm)
   )
   const [estimatedDeliveryOn, setEstimatedDeliveryOn] = useState(
     initial?.estimatedDeliveryOn ?? ''
@@ -118,11 +119,12 @@ export function WorkOrderForm({
         />
       )}
       <div className='grid gap-5 sm:grid-cols-2'>
-        <TextField
+        <NumberField
           label='Kilometre (isteğe bağlı)'
-          inputMode='numeric'
+          suffix='km'
+          grouped
           value={odometer}
-          onChange={(e) => setOdometer(e.target.value)}
+          onChange={setOdometer}
           error={showErrors && odometerInvalid && 'Kilometreyi rakamla yaz.'}
         />
         <SelectField

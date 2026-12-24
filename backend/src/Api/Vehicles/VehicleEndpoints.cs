@@ -70,8 +70,8 @@ public static class VehicleEndpoints
     private static async Task<IResult?> SaveAsync(Vehicle vehicle, VehicleRequest request, AppDbContext db)
     {
         var plate = Vehicle.NormalizePlate(request.Plate);
-        if (!Regex.IsMatch(plate, Vehicle.PlatePattern))
-            return Problems.BadRequest("Plakada yalnızca harf ve rakam olabilir.");
+        if (!Regex.IsMatch(plate, Vehicle.TurkishPlatePattern))
+            return Problems.BadRequest("Plaka geçerli değil. Örnek: 34 ABC 123");
         if (!await db.Customers.AnyAsync(c => c.Id == request.CustomerId))
             return Problems.BadRequest("Müşteri bulunamadı.");
 

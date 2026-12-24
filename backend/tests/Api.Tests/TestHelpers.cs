@@ -27,7 +27,7 @@ public static class TestHelpers
     public static async Task<(Guid VehicleId, string Plate, Guid CustomerId)> CreateVehicleAsync(HttpClient client)
     {
         var customerId = await CreateCustomerAsync(client, "Test Müşterisi");
-        var plate = $"34T{Random.Shared.Next(1_000_000, 9_999_999)}";
+        var plate = $"34{Random.Shared.GetString("ABCDEFGHIJKLMNOPRSTUVYZ", 3)}{Random.Shared.Next(100, 99_999)}";
         var vehicle = await SendAsync(client, HttpMethod.Post, "/api/vehicles", new { customerId, plate, brand = "Test" }, HttpStatusCode.Created);
         return (vehicle.GetProperty("id").GetGuid(), plate, customerId);
     }

@@ -9,6 +9,8 @@ public class StockMovement : ShopEntity
     /// <summary>Giriş artı, çıkış eksi.</summary>
     public decimal QuantityChange { get; set; }
     public StockMovementReason Reason { get; set; }
+    /// <summary>Stok girişinde yazılan birim alış fiyatı.</summary>
+    public decimal? UnitCost { get; set; }
     public Guid? WorkOrderItemId { get; set; }
     public Guid UserId { get; set; }
     public string? Note { get; set; }

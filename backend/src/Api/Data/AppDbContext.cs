@@ -116,6 +116,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
                 t.HasCheckConstraint("ck_parts_quantity_on_hand", "quantity_on_hand >= 0");
                 t.HasCheckConstraint("ck_parts_min_quantity", "min_quantity >= 0");
                 t.HasCheckConstraint("ck_parts_sale_price", "sale_price >= 0");
+                t.HasCheckConstraint("ck_parts_purchase_price", "purchase_price >= 0");
             });
         });
 
@@ -129,6 +130,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             {
                 t.HasCheckConstraint("ck_work_order_items_quantity", "quantity > 0");
                 t.HasCheckConstraint("ck_work_order_items_unit_price", "unit_price >= 0");
+                t.HasCheckConstraint("ck_work_order_items_unit_cost", "unit_cost >= 0");
                 // Türü de sınırlar: 'part' ve 'labor' dışındaki değerler iki koşula da uymaz.
                 t.HasCheckConstraint("ck_work_order_items_type_part_id",
                     "(type = 'part' and part_id is not null) or (type = 'labor' and part_id is null)");
@@ -158,6 +160,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_stock_movements_quantity_change", "quantity_change <> 0");
+                t.HasCheckConstraint("ck_stock_movements_unit_cost", "unit_cost >= 0");
                 t.HasCheckConstraint("ck_stock_movements_reason", EnumCheck<StockMovementReason>("reason"));
             });
         });

@@ -52,6 +52,19 @@ export function parseNumber(text: string, maxDecimals: number): number | null {
   return Number(value)
 }
 
+/** Yazarken harfleri ve ikinci virgülü atar: "12a5,5,0" → "125,50" */
+export function cleanDecimal(text: string): string {
+  const [whole, ...rest] = text.replace(/[^\d.,]/g, '').split(',')
+  return rest.length > 0 ? `${whole},${rest.join('')}` : whole
+}
+
+/** Yazarken binlikleri noktayla ayırır: "125000" → "125.000". Rakam olmayanı atar. */
+export const groupDigits = (text: string): string =>
+  text
+    .replace(/\D/g, '')
+    .slice(0, 7)
+    .replace(/\B(?=(\d{3})+$)/g, '.')
+
 export const formatMoney = (value: number) => money.format(value)
 export const formatNumber = (value: number) => number.format(value)
 /** Artışı da işaretiyle gösterir: +5, -4,5 */

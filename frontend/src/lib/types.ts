@@ -152,6 +152,16 @@ export type Collections = {
   month: CollectionTotals
 }
 
+/** Alış fiyatı bilinmeyen parçalar toplam kâra katılmaz, satış tutarları ayrı gelir. */
+export type ProfitTotals = {
+  partSales: number
+  partCost: number
+  labor: number
+  unknownCostSales: number
+  total: number
+}
+export type Profit = { today: ProfitTotals; month: ProfitTotals }
+
 export type User = {
   id: string
   fullName: string

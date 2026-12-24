@@ -254,6 +254,11 @@ namespace Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<decimal?>("PurchasePrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("purchase_price");
+
                     b.Property<decimal>("QuantityOnHand")
                         .HasPrecision(12, 3)
                         .HasColumnType("numeric(12,3)")
@@ -282,6 +287,8 @@ namespace Api.Data.Migrations
                     b.ToTable("parts", null, t =>
                         {
                             t.HasCheckConstraint("ck_parts_min_quantity", "min_quantity >= 0");
+
+                            t.HasCheckConstraint("ck_parts_purchase_price", "purchase_price >= 0");
 
                             t.HasCheckConstraint("ck_parts_quantity_on_hand", "quantity_on_hand >= 0");
 
@@ -361,6 +368,11 @@ namespace Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("shop_id");
 
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("unit_cost");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -393,6 +405,8 @@ namespace Api.Data.Migrations
                             t.HasCheckConstraint("ck_stock_movements_quantity_change", "quantity_change <> 0");
 
                             t.HasCheckConstraint("ck_stock_movements_reason", "reason in ('purchase', 'work_order', 'return', 'correction')");
+
+                            t.HasCheckConstraint("ck_stock_movements_unit_cost", "unit_cost >= 0");
                         });
                 });
 
@@ -637,6 +651,11 @@ namespace Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("type");
 
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("unit_cost");
+
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
@@ -663,6 +682,8 @@ namespace Api.Data.Migrations
                             t.HasCheckConstraint("ck_work_order_items_quantity", "quantity > 0");
 
                             t.HasCheckConstraint("ck_work_order_items_type_part_id", "(type = 'part' and part_id is not null) or (type = 'labor' and part_id is null)");
+
+                            t.HasCheckConstraint("ck_work_order_items_unit_cost", "unit_cost >= 0");
 
                             t.HasCheckConstraint("ck_work_order_items_unit_price", "unit_price >= 0");
                         });

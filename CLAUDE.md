@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi de eklendi. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -71,7 +71,8 @@ Arayüz kuralları:
 - API çağrıları `src/lib/api.ts`, sorgular `src/lib/queries.ts` üzerinden yapılır. Sunucu verisi TanStack Query'de tutulur.
 - Bir konuya ait formlar `src/features/<konu>` içindedir. İş emrini değiştiren her işlem `useChangeOrder` üzerinden yapılır; hata olsa da ekran sunucudaki son hali yeniden çeker.
 - Başarılı her değişiklikte "Kaydedildi" bildirimi `main.tsx` içinden kendiliğinden çıkar. İstemeyen işlem `meta: { silent: true }` yazar. Hatalar bildirimle değil, formun içinde gösterilir.
-- Kullanıcının yazdığı sayılar `parseNumber` ile okunur (`1.250,50` ve `4,5`).
+- Kullanıcının yazdığı sayılar `parseNumber` ile okunur (`1.250,50` ve `4,5`). Sayı alanları `NumberField` ile yapılır: harf girmez, birim (`TL`, `km`) sağda görünür, kilometre yazarken noktayla ayrılır. Fiyat yazarken kendiliğinden noktalanmaz, çünkü `12.5` yazan kişinin tutarı `125` olabilirdi.
+- Plaka `PlateField` ile üç kutuya yazılır: il kodu, harf, rakam.
 - Adresler `src/routes` içindeki dosyalardan üretilir. `_authenticated` altındaki sayfalar giriş ister.
 
 Önerilen klasör yapısı:
@@ -127,14 +128,14 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `appointments` | id, vehicle_id, scheduled_on, scheduled_time, status, complaint, cancel_reason?, work_order_id? |
 | `work_orders` | id, number, customer_id, vehicle_id, assigned_user_id?, status, complaint, diagnosis?, odometer_km?, estimated_delivery_on?, delivered_at? |
 | `work_order_status_changes` | id, work_order_id, old_status?, new_status, user_id |
-| `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, removed_at? |
-| `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, is_active |
-| `stock_movements` | id, part_id, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), work_order_item_id?, user_id, note?, idempotency_key? |
+| `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, unit_cost?, removed_at? |
+| `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, purchase_price?, is_active |
+| `stock_movements` | id, part_id, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), unit_cost?, work_order_item_id?, user_id, note?, idempotency_key? |
 | `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`, `cancellation`), amount, payment_method?, cancels_transaction_id?, user_id, note?, idempotency_key? |
 
 Kısıtlar ve indeksler:
 
-- `vehicles`: `unique (shop_id, plate)`. Plaka boşluksuz ve büyük harfle saklanır (`34ABC123`), ekranda boşluklu gösterilir.
+- `vehicles`: `unique (shop_id, plate)`. Plaka boşluksuz ve büyük harfle saklanır (`34ABC123`), ekranda boşluklu gösterilir. API yalnızca Türk plakası kabul eder (il kodu 01-81, 1-3 harf, 2-5 rakam; Yaşar'ın kararı). Yabancı plaka şimdilik girilemez.
 - `appointments`: bir aracın aynı güne tek randevusu olur (kısmi unique indeks: `where status <> 'cancelled'`). `work_order_id` yalnızca `arrived` durumunda doludur.
 - `work_orders`: `unique (shop_id, number)`; ayrıca `(shop_id, status)` ve `(shop_id, vehicle_id)` indeksleri.
 - `parts`: `check (quantity_on_hand >= 0)`.
@@ -200,6 +201,13 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 - Yanlış girilen ödemeyi patron, nedenini yazarak iptal eder. Ödeme silinmez, ters kayıt (`cancellation`) yazılır ve borç geri gelir. Bir ödeme bir kez iptal edilebildiği için bu istek `Idempotency-Key` istemez. İptal geri alınamaz, gerekirse ödeme yeniden girilir.
 - Kısmi ödeme mümkündür. Bir iş emri için ikinci kez `charge` yazılamaz (kısmi unique indeks: `where type = 'charge'`).
 
+**Alış fiyatı ve kâr**
+- `parts.purchase_price` son alış fiyatıdır, boşsa bilinmiyor demektir. Stok girişinde yazılırsa güncellenir, yazılmazsa eskisi kalır. Ortalama maliyet hesaplanmaz.
+- Parça iş emrine eklenince alış fiyatı da satıra kopyalanır (`unit_cost`). Sonraki alımlar eski işlerin kârını değiştirmez.
+- Alış fiyatı bilinmeyen parça kâra katılmaz, satış tutarı ayrıca gösterilir. Sıfır maliyet sayılsaydı kâr şişerdi.
+- Kâr = parça satışı - parça alışı + işçilik. Teslim gününe göre sayılır, ödemeye bakılmaz. Kira ve maaş gibi giderler ile hesap düzeltmeleri düşülmez.
+- Alış fiyatı ve kâr yalnızca patrona açıktır. `PartResponse`, `WorkOrderResponse` ve stok hareketlerine eklenmez, ayrı adreslerden okunur (`/parts/{id}/cost`, `/profit`, `/work-orders/{id}/profit`). Kasiyer stok girişinde alış fiyatı yazabilir ama okuyamaz.
+
 **Yetki**
 
 | İşlem | Usta | Kasiyer | Patron |
@@ -209,7 +217,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 | Teslim etme, ödeme alma, borçları görme | | ✓ | ✓ |
 | Stok girişi | | ✓ | ✓ |
 | Fiyat, stok ve hesap düzeltme, ödeme iptali, kullanıcı yönetimi | | | ✓ |
-| Özet ekranı (alınan ödemelerin toplamı) | | | ✓ |
+| Özet ekranı, alış fiyatı ve kâr | | | ✓ |
 
 - `shop_id` hiçbir zaman istekten alınmaz, oturumdaki kullanıcıdan okunur. EF Core global query filter ile tüm sorgulara uygulanır. Ham SQL'de filtreyi elle yaz. `IgnoreQueryFilters` yalnızca giriş, oturum doğrulama ve başlangıç verisinde kullanılır. Başka dükkana yazmayı `AppDbContext.SaveChanges` içindeki kontrol engeller.
 - Yetki kontrolü backend'de yapılır, arayüzde düğmeyi gizlemek yetmez.
@@ -239,7 +247,6 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 Bunlar 1. adımı engellemez. Yanında, cevap gelene kadar kullanılacak varsayım var.
 
 - KDV ayrı gösterilecek mi? *Varsayım:* fiyatlar KDV dahil girilir, ayrı hesap yapılmaz.
-- Parçanın alış fiyatı ve kârı takip edilecek mi? *Varsayım:* ilk sürümde hayır.
 - Stokta görünmeyen parça takılabilecek mi? *Varsayım:* hayır, önce stok girişi yapılır.
 - İş bitmeden kapora (ön ödeme) alınacak mı? *Varsayım:* hayır, ödeme teslimde veya sonrasında alınır.
 - Usta, müşteri ve araç bilgilerini düzeltebilecek mi? *Varsayım:* evet, şu an düzeltebiliyor.

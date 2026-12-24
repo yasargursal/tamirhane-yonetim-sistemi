@@ -2,11 +2,17 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { formatMoney, formatNumber } from '@/lib/format'
-import { collectionsQuery, debtorsQuery, partsQuery } from '@/lib/queries'
+import {
+  collectionsQuery,
+  debtorsQuery,
+  partsQuery,
+  profitQuery,
+} from '@/lib/queries'
 import { type CollectionTotals } from '@/lib/types'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
 import { paymentMethods } from '@/features/accounts/payment-methods'
+import { ProfitBreakdown } from '@/features/profit/profit-breakdown'
 
 /** Yalnızca patron. Menüde başkasına görünmez, adresi yazana da API ödemeleri vermez. */
 export const Route = createFileRoute('/_authenticated/summary')({
@@ -32,6 +38,16 @@ function SummaryPage() {
         )}
       </section>
       <section className='space-y-3'>
+        <div>
+          <h2 className='text-lg font-semibold'>Kâr</h2>
+          <p className='text-sm text-muted-foreground'>
+            Teslim edilen işlerden, ödemesi alınmamış olsa da. Kira ve maaş gibi
+            giderler ile hesap düzeltmeleri düşülmez.
+          </p>
+        </div>
+        <ProfitSection />
+      </section>
+      <section className='space-y-3'>
         <h2 className='text-lg font-semibold'>Alacaklar</h2>
         <Receivables />
       </section>
@@ -39,6 +55,19 @@ function SummaryPage() {
         <h2 className='text-lg font-semibold'>Azalan parçalar</h2>
         <LowParts />
       </section>
+    </div>
+  )
+}
+
+function ProfitSection() {
+  const { data, error, refetch } = useQuery(profitQuery)
+
+  if (error) return <LoadError error={error} onRetry={refetch} />
+  if (!data) return <Skeleton className='h-48 w-full' />
+  return (
+    <div className='grid gap-3 md:grid-cols-2'>
+      <ProfitBreakdown label='Bugün' totals={data.today} />
+      <ProfitBreakdown label='Bu ay' totals={data.month} />
     </div>
   )
 }

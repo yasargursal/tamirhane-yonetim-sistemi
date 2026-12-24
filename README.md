@@ -20,6 +20,7 @@ Görüntülerdeki bütün kişi, telefon ve plakalar uydurmadır.
 - Randevu: günlük ve haftalık görünüm, aynı saat uyarısı, araç gelince tek dokunuşla iş emri
 - Parça ve işçilik; eklenen parça stoktan düşer, iptalde geri döner
 - Veresiye takibi, kısmi ödeme, ödeme iptali, patron için günlük ve aylık özet
+- Alış fiyatı ve kâr takibi, yalnızca patrona açık
 - Yazdırılabilir servis formu
 - Usta, kasiyer ve patron rolleri; telefonda rahat kullanılan arayüz
 

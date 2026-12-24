@@ -3,6 +3,9 @@ import { formatNumber, parseNumber } from '@/lib/format'
 import { type Part } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
 import { ChoiceField, FormActions, TextField } from '@/components/field'
+import { NumberField } from '@/components/number-field'
+import { parseCost } from './parse-cost'
+import { CostField } from './part-cost'
 import { useChangePart } from './use-change-part'
 
 type Props = { part: Part; onClose: () => void }
@@ -13,34 +16,41 @@ const isValid = (amount: number | null) =>
 /** Satın alınan parçayı stoğa ekler. */
 export function PurchaseForm({ part, onClose }: Props) {
   const [quantity, setQuantity] = useState('')
+  const [costText, setCostText] = useState('')
   const [note, setNote] = useState('')
   const [showErrors, setShowErrors] = useState(false)
   const save = useChangePart(part.id, onClose)
   const amount = parseNumber(quantity, 3)
+  const unitCost = parseCost(costText)
 
   function submit(event: FormEvent) {
     event.preventDefault()
     setShowErrors(true)
-    if (!isValid(amount)) return
+    if (!isValid(amount) || unitCost === undefined) return
     save.mutate({
       path: '/purchases',
       method: 'POST',
-      body: { quantity: amount, note: note.trim() || null },
+      body: { quantity: amount, unitCost, note: note.trim() || null },
     })
   }
 
   return (
     <form onSubmit={submit} noValidate className={formClass}>
       <h2 className='text-lg font-semibold'>Stok girişi</h2>
-      <TextField
+      <NumberField
         label={`Gelen miktar (${part.unit})`}
-        inputMode='decimal'
         value={quantity}
-        onChange={(e) => setQuantity(e.target.value)}
+        onChange={setQuantity}
         autoFocus
         error={
           showErrors && !isValid(amount) && 'Miktarı rakamla yaz, örnek: 10'
         }
+      />
+      <CostField
+        label={`Alış fiyatı (1 ${part.unit}, isteğe bağlı)`}
+        value={costText}
+        onChange={setCostText}
+        showErrors={showErrors}
       />
       <TextField
         label='Not (isteğe bağlı)'
@@ -95,11 +105,10 @@ export function CorrectionForm({ part, onClose }: Props) {
         value={direction}
         onChange={setDirection}
       />
-      <TextField
+      <NumberField
         label={`Fark (${part.unit})`}
-        inputMode='decimal'
         value={quantity}
-        onChange={(e) => setQuantity(e.target.value)}
+        onChange={setQuantity}
         error={showErrors && !isValid(amount) && 'Farkı rakamla yaz, örnek: 2'}
       />
       <TextField
