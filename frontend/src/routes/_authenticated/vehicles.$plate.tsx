@@ -15,7 +15,7 @@ import {
   isoDate,
   today,
 } from '@/lib/format'
-import { meQuery, vehicleHistoryQuery } from '@/lib/queries'
+import { appointmentsQuery, meQuery, vehicleHistoryQuery } from '@/lib/queries'
 import { type VehicleHistory, type WorkOrder } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -24,6 +24,7 @@ import { PhoneButton } from '@/components/phone-button'
 import { Plate } from '@/components/plate'
 import { StatusBadge } from '@/components/status-badge'
 import { AppointmentForm } from '@/features/appointments/appointment-form'
+import { ArrivedButton } from '@/features/appointments/arrived-button'
 import { CustomerForm } from '@/features/customers/customer-form'
 import { VehicleForm } from '@/features/vehicles/vehicle-form'
 import {
@@ -81,6 +82,10 @@ function VehiclePage() {
 function History({ vehicle, customer, workOrders }: VehicleHistory) {
   const { data: me } = useSuspenseQuery(meQuery)
   const [editing, setEditing] = useState<'customer' | 'vehicle' | null>(null)
+  const { data: todays = [] } = useQuery(appointmentsQuery(today()))
+  const expected = todays.find(
+    (a) => a.vehicleId === vehicle.id && a.status === 'expected'
+  )
   const { appointment: appointmentDay } = Route.useSearch()
   const navigate = useNavigate()
   const setAppointmentDay = (appointment?: string) =>
@@ -161,13 +166,29 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
       )}
       {editing === null && !appointmentDay && (
         <>
-          <NewWorkOrder
-            vehicleId={vehicle.id}
-            // İş emirleri yeniden eskiye sıralı gelir.
-            previousOdometerKm={
-              workOrders.find((o) => o.odometerKm !== null)?.odometerKm ?? null
-            }
-          />
+          {/* Randevu varken iş emri elle açılırsa randevu "bekleniyor" kalırdı, bu yüzden tek yol gösterilir. */}
+          {expected ? (
+            <section className='space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-4 sm:p-5'>
+              <div>
+                <h2 className='font-semibold'>
+                  Bugün {expected.scheduledTime.slice(0, 5)} randevusu var
+                </h2>
+                <p className='break-words whitespace-pre-line'>
+                  {expected.complaint}
+                </p>
+              </div>
+              <ArrivedButton appointment={expected} />
+            </section>
+          ) : (
+            <NewWorkOrder
+              vehicleId={vehicle.id}
+              // İş emirleri yeniden eskiye sıralı gelir.
+              previousOdometerKm={
+                workOrders.find((o) => o.odometerKm !== null)?.odometerKm ??
+                null
+              }
+            />
+          )}
           <div className='flex flex-wrap gap-3'>
             <Button
               variant='outline'

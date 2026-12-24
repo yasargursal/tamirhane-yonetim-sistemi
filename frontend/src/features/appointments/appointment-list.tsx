@@ -10,6 +10,7 @@ import { FormActions, TextField } from '@/components/field'
 import { PhoneButton } from '@/components/phone-button'
 import { Plate } from '@/components/plate'
 import { AppointmentForm } from './appointment-form'
+import { ArrivedButton } from './arrived-button'
 import { useChangeAppointment } from './use-change-appointment'
 
 /** Bir günün randevuları, saat sırasıyla. */
@@ -86,6 +87,19 @@ function AppointmentRow({
           )}
         </div>
       </div>
+      {appointment.workOrderId && (
+        <Link
+          to='/work-orders/$id'
+          params={{ id: appointment.workOrderId }}
+          className='inline-flex h-11 items-center font-medium text-primary underline underline-offset-4'
+        >
+          İş emrini gör
+        </Link>
+      )}
+      {/* İleri tarihli randevuda çıkmaz, yanlışlıkla basılmasın. Araç erken geldiyse gün düzeltilir. */}
+      {expected && form === null && appointment.scheduledOn <= today() && (
+        <ArrivedButton appointment={appointment} />
+      )}
       {expected && form === null && (
         <div className='flex flex-wrap gap-3'>
           {appointment.customerPhone && (
