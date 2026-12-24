@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Api.Accounts;
 using Api.Appointments;
+using Api.Audit;
 using Api.Auth;
 using Api.Common;
 using Api.Customers;
@@ -82,6 +83,7 @@ app.MapPartEndpoints();
 app.MapAccountEndpoints();
 app.MapCollectionEndpoints();
 app.MapProfitEndpoints();
+app.MapAuditEndpoints();
 
 app.MapOpenApi().AllowAnonymous();
 app.MapScalarApiReference("/docs", options => options.WithTitle("Tamirhane API").DisableDefaultFonts()).AllowAnonymous();

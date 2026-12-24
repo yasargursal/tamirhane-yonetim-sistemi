@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi de eklendi. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi ile işlem kaydı ekranı da eklendi. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -48,7 +48,7 @@ Temel akış:
 - Veresiye (cari hesap) takibi
 - Bunların çalışması için gereken giriş ekranı ve roller
 
-**Sonraya kalanlar:** sesle iş emri (yıldız özellik), fotoğraftan plaka okuma, otomatik müşteri bildirimi, işlem kaydı ekranı.
+**Sonraya kalanlar:** sesle iş emri (yıldız özellik), fotoğraftan plaka okuma, otomatik müşteri bildirimi.
 
 **Kapsam dışı:** genel muhasebe, e-fatura, insan kaynakları.
 
@@ -115,6 +115,7 @@ erDiagram
   work_order_items ||--o{ stock_movements : ""
   customers ||--o{ account_transactions : ""
   work_orders ||--o{ account_transactions : ""
+  users ||--o{ audit_entries : ""
 ```
 
 Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabilen alanı gösterir.
@@ -132,6 +133,7 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, purchase_price?, is_active |
 | `stock_movements` | id, part_id, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), unit_cost?, work_order_item_id?, user_id, note?, idempotency_key? |
 | `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`, `cancellation`), amount, payment_method?, cancels_transaction_id?, user_id, note?, idempotency_key? |
+| `audit_entries` | id, user_id, action (`created`, `updated`, `removed`), entity, entity_id, subject_id, changes (jsonb) |
 
 Kısıtlar ve indeksler:
 
@@ -208,6 +210,14 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 - Kâr = parça satışı - parça alışı + işçilik. Teslim gününe göre sayılır, ödemeye bakılmaz. Kira ve maaş gibi giderler ile hesap düzeltmeleri düşülmez.
 - Alış fiyatı ve kâr yalnızca patrona açıktır. `PartResponse`, `WorkOrderResponse` ve stok hareketlerine eklenmez, ayrı adreslerden okunur (`/parts/{id}/cost`, `/profit`, `/work-orders/{id}/profit`). Kasiyer stok girişinde alış fiyatı yazabilir ama okuyamaz.
 
+**İşlem kaydı**
+- `AppDbContext.SaveChanges` her ekleme ve değişikliği `AuditLog` ile kendiliğinden `audit_entries` tablosuna yazar. Endpoint'lerde ayrıca kod yazılmaz. Kayıt, işlemle aynı transaction'dadır: işlem geri alınırsa kaydı da kalmaz.
+- Yeni tablo veya alan eklenince `AuditLog` içinde yazılacak ya da bilerek atlanacak diye belirtilir, yoksa test düşer.
+- `ExecuteUpdate` ve ham SQL kayda geçmez. Stok miktarı ve girişte güncellenen alış fiyatı bu yüzden stok hareketinin kaydından okunur. Bunlarla yeni bir değişiklik yapılacaksa kaydı ayrıca düşün.
+- Şifre ve özeti asla yazılmaz, yalnızca "şifresi değişti" bilgisi tutulur.
+- Teslimin borcu ve iş emrinden gelen stok hareketleri ayrıca yazılmaz, çünkü asıl işlem zaten kayıtlıdır. Giriş ve çıkışlar kaydedilmez.
+- Kayıtlar uygulamadan değiştirilemez ve silinemez. Yalnızca patrona açıktır (`/activity`), hesap menüsünden açılır. Eski telefon ve adları da tuttuğu için KVKK çalışmasında saklama süresi belirlenmeli.
+
 **Yetki**
 
 | İşlem | Usta | Kasiyer | Patron |
@@ -217,7 +227,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 | Teslim etme, ödeme alma, borçları görme | | ✓ | ✓ |
 | Stok girişi | | ✓ | ✓ |
 | Fiyat, stok ve hesap düzeltme, ödeme iptali, kullanıcı yönetimi | | | ✓ |
-| Özet ekranı, alış fiyatı ve kâr | | | ✓ |
+| Özet ekranı, alış fiyatı, kâr ve işlem kaydı | | | ✓ |
 
 - `shop_id` hiçbir zaman istekten alınmaz, oturumdaki kullanıcıdan okunur. EF Core global query filter ile tüm sorgulara uygulanır. Ham SQL'de filtreyi elle yaz. `IgnoreQueryFilters` yalnızca giriş, oturum doğrulama ve başlangıç verisinde kullanılır. Başka dükkana yazmayı `AppDbContext.SaveChanges` içindeki kontrol engeller.
 - Yetki kontrolü backend'de yapılır, arayüzde düğmeyi gizlemek yetmez.
@@ -240,7 +250,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
    *Bitti sayılır:* son parçayı aynı anda isteyen iki istekten yalnızca biri başarılı oluyor ve bunu test kanıtlıyor.
 5. **Arayüz:** giriş, plaka arama, iş emri, stok ve borç ekranları. Telefonda denenir.
 6. **Canlıya alma:** demo adresi, test kullanıcısı, README. Ters proxy arkasında `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` ver, yoksa giriş sınırı tüm kullanıcılara ortak uygulanır; Render'da araya Cloudflare ve birden çok vekil girdiği için bu tek başına yetmez, `ReverseProxy__ClientIpHeader=CF-Connecting-IP` de verilir. Bu başlığı yalnızca Cloudflare arkasında kullan, yoksa ziyaretçi kendi IP'sini uydurabilir. Sunucu değişirse giriş sınırını orada yeniden dene. Çerez anahtarları veritabanında durur. Demo adresi: uygulama Render, veritabanı Neon (ikisi de ücretsiz plan), ayarlar `render.yaml` içinde. Render'ın ücretsiz planında ayrı migration adımı olmadığı için orada `Migrate__OnStart=true` kullanılır. **Bu noktada CV'ye yazılabilir.**
-7. **Sonrası:** işlem kaydı, sesle iş emri, plaka okuma ve ustalardan gelen istekler.
+7. **Sonrası:** sesle iş emri, plaka okuma ve ustalardan gelen istekler.
 
 ## Açık sorular
 

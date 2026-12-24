@@ -18,6 +18,7 @@ import {
   ChartNoAxesColumn,
   ContactRound,
   ReceiptText,
+  ScrollText,
   LogOut,
   Moon,
   Sun,
@@ -175,12 +176,20 @@ function Layout() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             {me.role === 'owner' && (
-              <DropdownMenuItem asChild className='h-11 text-base'>
-                <Link to='/users'>
-                  <Users />
-                  Kullanıcılar
-                </Link>
-              </DropdownMenuItem>
+              <>
+                <DropdownMenuItem asChild className='h-11 text-base'>
+                  <Link to='/users'>
+                    <Users />
+                    Kullanıcılar
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className='h-11 text-base'>
+                  <Link to='/activity'>
+                    <ScrollText />
+                    İşlem kaydı
+                  </Link>
+                </DropdownMenuItem>
+              </>
             )}
             <DropdownMenuItem
               className='h-11 text-base'

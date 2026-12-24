@@ -162,6 +162,20 @@ export type ProfitTotals = {
 }
 export type Profit = { today: ProfitTotals; month: ProfitTotals }
 
+export type AuditValue = string | number | boolean | null
+export type AuditEntry = {
+  id: string
+  action: 'created' | 'updated' | 'removed'
+  /** Değişen tablo: work_order_item gibi */
+  entity: string
+  /** Gidilecek kayıt: iş emri satırında iş emri, ödemede müşteri */
+  subjectId: string
+  subject: string
+  changes: { field: string; old: AuditValue; new: AuditValue }[]
+  userName: string
+  createdAt: string
+}
+
 export type User = {
   id: string
   fullName: string

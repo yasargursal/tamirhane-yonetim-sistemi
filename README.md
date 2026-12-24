@@ -21,6 +21,7 @@ Görüntülerdeki bütün kişi, telefon ve plakalar uydurmadır.
 - Parça ve işçilik; eklenen parça stoktan düşer, iptalde geri döner
 - Veresiye takibi, kısmi ödeme, ödeme iptali, patron için günlük ve aylık özet
 - Alış fiyatı ve kâr takibi, yalnızca patrona açık
+- İşlem kaydı: kim, neyi, ne zaman değiştirdi
 - Yazdırılabilir servis formu
 - Usta, kasiyer ve patron rolleri; telefonda rahat kullanılan arayüz
 

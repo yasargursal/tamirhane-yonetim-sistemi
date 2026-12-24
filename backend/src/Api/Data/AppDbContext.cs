@@ -25,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
     public DbSet<Part> Parts => Set<Part>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<AccountTransaction> AccountTransactions => Set<AccountTransaction>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     /// <summary>Oturum çerezini şifreleyen anahtarlar. Uygulamanın kendisine aittir, dükkanı yoktur.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -40,6 +41,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
         builder.Properties<WorkOrderItemType>().HaveConversion<SnakeCaseEnumConverter<WorkOrderItemType>>();
         builder.Properties<StockMovementReason>().HaveConversion<SnakeCaseEnumConverter<StockMovementReason>>();
         builder.Properties<AccountTransactionType>().HaveConversion<SnakeCaseEnumConverter<AccountTransactionType>>();
+        builder.Properties<AuditAction>().HaveConversion<SnakeCaseEnumConverter<AuditAction>>();
         builder.Properties<PaymentMethod>().HaveConversion<SnakeCaseEnumConverter<PaymentMethod>>();
     }
 
@@ -187,17 +189,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
                 t.HasCheckConstraint("ck_account_transactions_payment_method", EnumCheck<PaymentMethod>("payment_method"));
             });
         });
+
+        model.Entity<AuditEntry>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<AuditEntry, User>(e, x => new { x.ShopId, x.UserId });
+            e.ToTable(t => t.HasCheckConstraint("ck_audit_entries_action", EnumCheck<AuditAction>("action")));
+        });
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         EnsureOwnShop();
+        AddAuditEntries();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         EnsureOwnShop();
+        AddAuditEntries();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -213,6 +224,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted && e.Entity.ShopId != shopId);
         if (foreign is not null)
             throw new InvalidOperationException($"{foreign.Metadata.ClrType.Name} kaydı oturumdaki dükkana ait değil.");
+    }
+
+    /// <summary>Oturum yoksa (başlangıç verisi gibi) işlemi yapan biri de yoktur, kayıt tutulmaz.</summary>
+    private void AddAuditEntries()
+    {
+        if (ChangeTracker.Entries<AuditEntry>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("İşlem kaydı değiştirilemez ve silinemez.");
+        if (currentUser is { ShopId: { } shopId, Id: { } userId })
+            AddRange(AuditLog.Collect(ChangeTracker, shopId, userId));
     }
 
     private void ConfigureShopEntity<T>(EntityTypeBuilder<T> e) where T : ShopEntity

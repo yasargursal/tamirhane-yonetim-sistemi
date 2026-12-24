@@ -8,6 +8,7 @@ import {
   type Account,
   type Appointment,
   type Assignee,
+  type AuditEntry,
   type Collections,
   type Customer,
   type CustomerDetail,
@@ -76,6 +77,33 @@ export const workOrderListQuery = (filter: OrderFilter) =>
     getNextPageParam: (page) =>
       page.length === PAGE_SIZE ? page[page.length - 1].number : null,
     placeholderData: keepPreviousData,
+  })
+
+export type ActivityFilter = {
+  entities: string[]
+  userId?: string
+  from?: string
+  to?: string
+}
+
+export const activityQuery = (filter: ActivityFilter) =>
+  infiniteQueryOptions({
+    queryKey: ['activity', filter],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
+      for (const entity of filter.entities) params.append('entity', entity)
+      if (filter.userId) params.set('userId', filter.userId)
+      if (filter.from) params.set('from', filter.from)
+      if (filter.to) params.set('to', filter.to)
+      if (pageParam) params.set('before', pageParam)
+      return api<AuditEntry[]>(`/audit-entries?${params}`)
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) =>
+      page.length === PAGE_SIZE ? page[page.length - 1].id : null,
+    placeholderData: keepPreviousData,
+    // Her işlem buraya bir satır ekler. Ekran her açılışta yenilenir ki eski liste görünmesin.
+    staleTime: 0,
   })
 
 /** to verilmezse yalnızca from günü. */
