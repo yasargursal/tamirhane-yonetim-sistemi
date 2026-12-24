@@ -6,9 +6,15 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, Pencil } from 'lucide-react'
 import { ApiError, api } from '@/lib/api'
-import { formatDate, formatMoney, formatNumber } from '@/lib/format'
+import {
+  formatDate,
+  formatMoney,
+  formatNumber,
+  isoDate,
+  today,
+} from '@/lib/format'
 import { meQuery, vehicleHistoryQuery } from '@/lib/queries'
 import { type VehicleHistory, type WorkOrder } from '@/lib/types'
 import { Button } from '@/components/ui/button'
@@ -17,6 +23,7 @@ import { LoadError } from '@/components/error-message'
 import { PhoneButton } from '@/components/phone-button'
 import { Plate } from '@/components/plate'
 import { StatusBadge } from '@/components/status-badge'
+import { AppointmentForm } from '@/features/appointments/appointment-form'
 import { CustomerForm } from '@/features/customers/customer-form'
 import { VehicleForm } from '@/features/vehicles/vehicle-form'
 import {
@@ -26,10 +33,15 @@ import {
 
 export const Route = createFileRoute('/_authenticated/vehicles/$plate')({
   component: VehiclePage,
+  // Doluysa sayfa, o gün için randevu formuyla açılır.
+  validateSearch: (search): { appointment?: string } => ({
+    appointment: isoDate(search.appointment),
+  }),
 })
 
 function VehiclePage() {
   const { plate } = Route.useParams()
+  const { appointment } = Route.useSearch()
   const { data, error, refetch } = useQuery(vehicleHistoryQuery(plate))
 
   return (
@@ -51,7 +63,8 @@ function VehiclePage() {
           <div>
             <h2 className='text-lg font-semibold'>Bu plaka kayıtlı değil</h2>
             <p className='text-muted-foreground'>
-              Plaka doğruysa aracı kaydet, sonra iş emrini aç.
+              Plaka doğruysa aracı kaydet, sonra{' '}
+              {appointment ? 'randevuyu ver' : 'iş emrini aç'}.
             </p>
           </div>
           <VehicleForm key={plate} plate={plate} submitLabel='Aracı kaydet' />
@@ -68,7 +81,15 @@ function VehiclePage() {
 function History({ vehicle, customer, workOrders }: VehicleHistory) {
   const { data: me } = useSuspenseQuery(meQuery)
   const [editing, setEditing] = useState<'customer' | 'vehicle' | null>(null)
+  const { appointment: appointmentDay } = Route.useSearch()
   const navigate = useNavigate()
+  const setAppointmentDay = (appointment?: string) =>
+    navigate({
+      to: '/vehicles/$plate',
+      params: { plate: vehicle.plate },
+      search: { appointment },
+      replace: true,
+    })
   const close = () => setEditing(null)
   const vehicleName = [vehicle.brand, vehicle.model, vehicle.year]
     .filter(Boolean)
@@ -125,7 +146,20 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
           />
         </div>
       )}
-      {editing === null && (
+      {editing === null && appointmentDay && (
+        <section className='space-y-5 rounded-xl border bg-card p-4 shadow-xs sm:p-5'>
+          <h2 className='text-lg font-semibold'>Randevu ver</h2>
+          <AppointmentForm
+            vehicleId={vehicle.id}
+            day={appointmentDay}
+            onDone={({ scheduledOn }) =>
+              navigate({ to: '/appointments', search: { day: scheduledOn } })
+            }
+            onCancel={() => setAppointmentDay()}
+          />
+        </section>
+      )}
+      {editing === null && !appointmentDay && (
         <>
           <NewWorkOrder
             vehicleId={vehicle.id}
@@ -134,7 +168,15 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
               workOrders.find((o) => o.odometerKm !== null)?.odometerKm ?? null
             }
           />
-          <div className='flex gap-3'>
+          <div className='flex flex-wrap gap-3'>
+            <Button
+              variant='outline'
+              className='h-11 grow bg-card sm:grow-0'
+              onClick={() => setAppointmentDay(today())}
+            >
+              <CalendarPlus />
+              Randevu ver
+            </Button>
             <Button
               variant='outline'
               className='h-11 grow bg-card sm:grow-0'

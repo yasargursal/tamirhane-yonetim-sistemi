@@ -76,8 +76,8 @@ export function VehicleForm({
     },
     onSuccess: async (vehicle) => {
       await Promise.all(
-        ['customers', 'vehicle-history', 'work-orders'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] })
+        ['customers', 'vehicle-history', 'work-orders', 'appointments'].map(
+          (key) => queryClient.invalidateQueries({ queryKey: [key] })
         )
       )
       onDone?.(vehicle)

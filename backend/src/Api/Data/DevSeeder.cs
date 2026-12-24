@@ -1,3 +1,4 @@
+using Api.Common;
 using Api.Data.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -34,11 +35,18 @@ public static class DevSeeder
 
         var ali = new Customer { ShopId = shop.Id, FullName = "Ali Örnek", Phone = "0500 000 00 01" };
         var ayse = new Customer { ShopId = shop.Id, FullName = "Ayşe Deneme", Phone = "0500 000 00 02" };
-        db.AddRange(ali, ayse);
+        var can = new Customer { ShopId = shop.Id, FullName = "Can Uydurma", Phone = "0500 000 00 04" };
+        db.AddRange(ali, ayse, can);
 
         var alisCar = new Vehicle { ShopId = shop.Id, CustomerId = ali.Id, Plate = "34ABC123", Brand = "Renault", Model = "Clio", Year = 2016 };
         var aysesCar = new Vehicle { ShopId = shop.Id, CustomerId = ayse.Id, Plate = "06XYZ456", Brand = "Fiat", Model = "Egea", Year = 2020 };
-        db.AddRange(alisCar, aysesCar);
+        var cansCar = new Vehicle { ShopId = shop.Id, CustomerId = can.Id, Plate = "35DEF789", Brand = "Volkswagen", Model = "Golf", Year = 2018 };
+        db.AddRange(alisCar, aysesCar, cansCar);
+
+        var today = TurkeyTime.Today(TimeProvider.System);
+        db.AddRange(
+            new Appointment { ShopId = shop.Id, VehicleId = cansCar.Id, ScheduledOn = today, ScheduledTime = new(14, 0), Complaint = "Klima soğutmuyor" },
+            new Appointment { ShopId = shop.Id, VehicleId = alisCar.Id, ScheduledOn = today.AddDays(1), ScheduledTime = new(10, 30), Complaint = "Fren balatası değişecek" });
 
         // Eldeki miktar = alım - kullanım. Yağ: 20 - 4,5 = 15,5
         var oil = new Part { ShopId = shop.Id, Name = "Motor yağı 5W-30", Code = "YAG-530", Unit = "litre", QuantityOnHand = 15.5m, MinQuantity = 10, SalePrice = 400 };
@@ -74,7 +82,7 @@ public static class DevSeeder
         {
             ShopId = shop.Id, Number = 2, CustomerId = ayse.Id, VehicleId = aysesCar.Id, AssignedUserId = mechanic.Id,
             Status = WorkOrderStatus.InProgress, Complaint = "Frenden ses geliyor", OdometerKm = 64_500,
-            EstimatedDeliveryOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
+            EstimatedDeliveryOn = today.AddDays(1),
         };
         db.AddRange(inProgress, Labor(inProgress, "Fren kontrolü", 500));
         db.AddRange(

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addDays,
   formatDate,
   formatNumber,
   formatPlate,
+  formatWeekday,
+  isoDate,
   normalizePlate,
   parseNumber,
 } from './format'
@@ -45,6 +48,21 @@ it.each([
 it('tarihi Türkiye saatiyle gösterir', () => {
   // UTC 22:30, Türkiye'de ertesi gün 01:30
   expect(formatDate('2026-12-22T22:30:00Z')).toBe('23 Aralık 2026')
+})
+
+it('güne gün ekler, ay ve yıl sonunu geçer', () => {
+  expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+  expect(addDays('2028-03-01', -1)).toBe('2028-02-29')
+  expect(formatWeekday('2026-12-25')).toBe('25 Aralık Cuma')
+})
+
+it.each([
+  ['2026-12-25', '2026-12-25'],
+  ['2026-13-45', undefined],
+  ['yarın', undefined],
+  [5, undefined],
+])('adresteki gün %s okunur', (value, expected) => {
+  expect(isoDate(value)).toBe(expected)
 })
 
 it.each([0, 4.5, 1250, 1234.567, 15000])(

@@ -6,6 +6,7 @@ import {
 import { api } from './api'
 import {
   type Account,
+  type Appointment,
   type Assignee,
   type Collections,
   type Customer,
@@ -73,6 +74,12 @@ export const workOrderListQuery = (filter: OrderFilter) =>
     getNextPageParam: (page) =>
       page.length === PAGE_SIZE ? page[page.length - 1].number : null,
     placeholderData: keepPreviousData,
+  })
+
+export const appointmentsQuery = (day: string) =>
+  queryOptions({
+    queryKey: ['appointments', day],
+    queryFn: () => api<Appointment[]>(`/appointments?from=${day}`),
   })
 
 export const vehicleHistoryQuery = (plate: string) =>

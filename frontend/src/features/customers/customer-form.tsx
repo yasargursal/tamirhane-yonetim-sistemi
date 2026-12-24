@@ -34,9 +34,13 @@ export function CustomerForm({
     onSuccess: async (saved) => {
       // Müşterinin adı bu ekranların hepsinde geçiyor.
       await Promise.all(
-        ['customers', 'vehicle-history', 'work-orders', 'accounts'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] })
-        )
+        [
+          'customers',
+          'vehicle-history',
+          'work-orders',
+          'accounts',
+          'appointments',
+        ].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
       )
       onDone(saved)
     },

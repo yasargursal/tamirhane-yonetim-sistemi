@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
 import { PlateSearch } from '@/components/plate-search'
+import { TodayAppointments } from '@/features/appointments/today-appointments'
 import { OrderList } from '@/features/work-orders/order-list'
 
 type Filter =
@@ -66,6 +67,7 @@ function Home() {
       <div className='rounded-xl border bg-card p-4 shadow-xs sm:p-6'>
         <PlateSearch />
       </div>
+      <TodayAppointments />
       <section className='space-y-4'>
         <div className='flex items-center justify-between gap-3'>
           <h2 className='text-lg font-semibold'>Şu an dükkanda</h2>

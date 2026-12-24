@@ -13,6 +13,7 @@ import {
 } from '@tanstack/react-router'
 import {
   Boxes,
+  CalendarDays,
   CarFront,
   ChartNoAxesColumn,
   ContactRound,
@@ -58,6 +59,12 @@ const sections = [
     label: 'Araçlar',
     icon: CarFront,
     match: ['/', '/vehicles', '/work-orders'],
+  },
+  {
+    to: '/appointments',
+    label: 'Randevular',
+    icon: CalendarDays,
+    match: ['/appointments'],
   },
   {
     to: '/customers',
@@ -129,7 +136,11 @@ function Layout() {
                 key={to}
                 to={to}
                 aria-current={active ? 'page' : undefined}
-                className='flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary md:h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-sm md:hover:bg-accent/60 md:aria-[current=page]:bg-primary/10'
+                className={cn(
+                  'flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary md:h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-sm md:hover:bg-accent/60 md:aria-[current=page]:bg-primary/10',
+                  // Telefonda alt menü dolu, randevulara Araçlar sayfasından ulaşılır.
+                  to === '/appointments' && 'hidden md:flex'
+                )}
               >
                 <Icon
                   className={cn(

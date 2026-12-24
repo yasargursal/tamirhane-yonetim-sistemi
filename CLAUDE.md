@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. Şimdi 7. adımdan randevu ekleniyor: API ve testler bitti, sırada günlük randevu ekranı, sonra "Araç geldi, iş emri aç" düğmesi var. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. Şimdi 7. adımdan randevu ekleniyor: API ve günlük randevu ekranı bitti, sırada "Araç geldi, iş emri aç" düğmesi var. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -150,6 +150,8 @@ Kısıtlar ve indeksler:
 - Aynı saate birden çok randevu verilebilir, çünkü dükkanda birden çok usta olabilir. Ekran uyarır, API engellemez.
 - Gün ve saat dükkanın duvar saatidir (`date` ve `time`), UTC'ye çevrilmez. Geçmiş güne randevu verilmez.
 - Müşteri ayrıca saklanmaz, aracın sahibinden okunur.
+- Randevu formu araç sayfasındadır (`/vehicles/$plate?appointment=gün`). Randevular sayfası yalnızca plakayı sorar; plaka kayıtlı değilse önce araç kaydedilir, sonra form kendiliğinden açılır.
+- Günü geçtiği halde `expected` kalan randevu ekranda "Gelmedi" görünür.
 - Araç gelince iş emri aynı transaction içinde açılır ve randevuya bağlanır. İstek tekrar gelirse ikinci iş emri açılmaz, ilki döner.
 - Geniş ekranda sol menüde kendi bölümü olur. Telefonda alt menü dolu olduğu için Araçlar sayfasının üstünde "Bugün beklenenler" olarak görünür (Yaşar'ın kararı).
 

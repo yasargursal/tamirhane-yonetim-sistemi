@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
+import { isoDate } from '@/lib/format'
 import { workOrderListQuery, type OrderFilter } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -15,11 +16,6 @@ const statuses: Choice<NonNullable<OrderFilter['status']> | 'all'>[] = [
   { value: 'delivered', label: 'Teslim' },
   { value: 'cancelled', label: 'İptal' },
 ]
-
-const isoDate = (value: unknown) =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? value
-    : undefined
 
 // Filtreler adreste durur: iş emrine girip geri dönünce kaybolmaz.
 export const Route = createFileRoute('/_authenticated/work-orders/')({

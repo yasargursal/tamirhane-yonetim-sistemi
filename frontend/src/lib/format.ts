@@ -60,6 +60,27 @@ export const formatChange = (value: number) => signedNumber.format(value)
 export const formatMoneyChange = (value: number) => signedMoney.format(value)
 export const formatDate = (iso: string) => date.format(new Date(iso))
 const isoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' })
+const weekday = new Intl.DateTimeFormat('tr-TR', {
+  day: 'numeric',
+  month: 'long',
+  weekday: 'long',
+  timeZone: 'UTC',
+})
+/** Yalnızca gün taşıyan tarih için: "2026-12-25" → "25 Aralık Cuma" */
+export const formatWeekday = (day: string) => weekday.format(new Date(day))
+/** "2026-12-31" ve 1 → "2027-01-01" */
+export function addDays(day: string, days: number): string {
+  const result = new Date(day)
+  result.setUTCDate(result.getUTCDate() + days)
+  return result.toISOString().slice(0, 10)
+}
+/** Adresten gelen değer gerçek bir gün değilse undefined döner. */
+export const isoDate = (value: unknown): string | undefined =>
+  typeof value === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(value))
+    ? value
+    : undefined
 /** Türkiye'deki bugünün tarihi: 2026-12-25 */
 export const today = () => isoDay.format(new Date())
 /** Yakın zamandaki olaylar için: 23 Aralık 14:05 */

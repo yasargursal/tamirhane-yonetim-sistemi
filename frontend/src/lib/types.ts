@@ -49,6 +49,25 @@ export type WorkOrder = WorkOrderSummary & {
   }[]
 }
 
+export type Appointment = {
+  id: string
+  /** Yalnızca gün: 2026-12-25 */
+  scheduledOn: string
+  /** Dükkanın saati: 10:30:00 */
+  scheduledTime: string
+  status: 'expected' | 'arrived' | 'cancelled'
+  complaint: string
+  cancelReason: string | null
+  workOrderId: string | null
+  vehicleId: string
+  plate: string
+  brand: string | null
+  model: string | null
+  customerId: string
+  customerName: string
+  customerPhone: string | null
+}
+
 export type StatusChange = {
   id: string
   newStatus: WorkOrderStatus
