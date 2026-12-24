@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
     public DbSet<User> Users => Set<User>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
     public DbSet<WorkOrderItem> WorkOrderItems => Set<WorkOrderItem>();
     public DbSet<WorkOrderStatusChange> WorkOrderStatusChanges => Set<WorkOrderStatusChange>();
@@ -34,6 +35,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
         builder.Properties<decimal>().HavePrecision(12, 2);
 
         builder.Properties<UserRole>().HaveConversion<SnakeCaseEnumConverter<UserRole>>();
+        builder.Properties<AppointmentStatus>().HaveConversion<SnakeCaseEnumConverter<AppointmentStatus>>();
         builder.Properties<WorkOrderStatus>().HaveConversion<SnakeCaseEnumConverter<WorkOrderStatus>>();
         builder.Properties<WorkOrderItemType>().HaveConversion<SnakeCaseEnumConverter<WorkOrderItemType>>();
         builder.Properties<StockMovementReason>().HaveConversion<SnakeCaseEnumConverter<StockMovementReason>>();
@@ -71,6 +73,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             BelongsTo<Vehicle, Customer>(e, x => new { x.ShopId, x.CustomerId });
             e.HasIndex(x => new { x.ShopId, x.Plate }).IsUnique();
             e.ToTable(t => t.HasCheckConstraint("ck_vehicles_plate", $"plate ~ '{Vehicle.PlatePattern}'"));
+        });
+
+        model.Entity<Appointment>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<Appointment, Vehicle>(e, x => new { x.ShopId, x.VehicleId });
+            BelongsTo<Appointment, WorkOrder>(e, x => new { x.ShopId, x.WorkOrderId });
+            e.HasIndex(x => new { x.ShopId, x.ScheduledOn });
+            // Kısmi unique indeks: bir aracın aynı güne tek randevusu olur, iptal edilenler sayılmaz.
+            e.HasIndex(x => new { x.ShopId, x.VehicleId, x.ScheduledOn }).IsUnique().HasFilter("status <> 'cancelled'");
+            e.HasIndex(x => new { x.ShopId, x.WorkOrderId }).IsUnique();
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_appointments_status", EnumCheck<AppointmentStatus>("status"));
+                t.HasCheckConstraint("ck_appointments_work_order", "(status = 'arrived') = (work_order_id is not null)");
+            });
         });
 
         model.Entity<WorkOrder>(e =>

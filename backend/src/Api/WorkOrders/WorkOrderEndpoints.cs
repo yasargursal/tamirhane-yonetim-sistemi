@@ -133,39 +133,44 @@ public static class WorkOrderEndpoints
 
     private static async Task<IResult> CreateAsync(CreateWorkOrderRequest request, AppDbContext db, CurrentUser currentUser)
     {
-        var shopId = currentUser.ShopId!.Value;
         var vehicle = await db.Vehicles.AsNoTracking().SingleOrDefaultAsync(v => v.Id == request.VehicleId);
         if (vehicle is null) return Problems.BadRequest("Araç bulunamadı.");
         if (request.AssignedUserId is { } userId && !await IsAssignableAsync(userId, db)) return UserNotAssignable();
 
         await using var transaction = await db.Database.BeginTransactionAsync();
+        var workOrder = await AddNewAsync(vehicle, request.Complaint, db, currentUser);
+        workOrder.AssignedUserId = request.AssignedUserId;
+        workOrder.OdometerKm = request.OdometerKm;
+        workOrder.EstimatedDeliveryOn = request.EstimatedDeliveryOn;
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
 
+        return Results.Created($"/api/work-orders/{workOrder.Id}", await ReadAsync(workOrder.Id, db));
+    }
+
+    /// <summary>Numara verip iş emrini ekler. Açık bir transaction içinde çağrılır, kaydetmek çağıranın işidir.</summary>
+    internal static async Task<WorkOrder> AddNewAsync(Vehicle vehicle, string complaint, AppDbContext db, CurrentUser currentUser)
+    {
         // Artırma ve okuma tek sorguda. Aynı anda açılan ikinci iş emri, bu transaction bitene kadar bekler
         // ve bir sonraki numarayı alır. Kayıt başarısız olursa numara da geri alınır, sırada boşluk kalmaz.
         var numbers = await db.Database.SqlQuery<int>($"""
             UPDATE shops SET next_work_order_no = next_work_order_no + 1
-            WHERE id = {shopId}
+            WHERE id = {vehicle.ShopId}
             RETURNING next_work_order_no - 1 AS "Value"
             """).ToListAsync();
 
         var workOrder = new WorkOrder
         {
-            ShopId = shopId,
+            ShopId = vehicle.ShopId,
             Number = numbers.Single(),
             VehicleId = vehicle.Id,
             CustomerId = vehicle.CustomerId, // aracın bugünkü sahibi
-            AssignedUserId = request.AssignedUserId,
             Status = WorkOrderStatus.Waiting,
-            Complaint = request.Complaint.Trim(),
-            OdometerKm = request.OdometerKm,
-            EstimatedDeliveryOn = request.EstimatedDeliveryOn,
+            Complaint = complaint.Trim(),
         };
         db.Add(workOrder);
         db.Add(NewStatusChange(workOrder, null, currentUser));
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
-
-        return Results.Created($"/api/work-orders/{workOrder.Id}", await ReadAsync(workOrder.Id, db));
+        return workOrder;
     }
 
     private static Task<IResult> UpdateAsync(Guid id, UpdateWorkOrderRequest request, AppDbContext db, CurrentUser currentUser) =>
@@ -334,7 +339,7 @@ public static class WorkOrderEndpoints
         UserId = currentUser.Id!.Value,
     };
 
-    private static Task<WorkOrderResponse?> ReadAsync(Guid id, AppDbContext db) =>
+    internal static Task<WorkOrderResponse?> ReadAsync(Guid id, AppDbContext db) =>
         db.WorkOrders.Where(w => w.Id == id).SelectResponse(db).SingleOrDefaultAsync();
 
     private static Task<bool> IsAssignableAsync(Guid userId, AppDbContext db) =>

@@ -114,6 +114,78 @@ namespace Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Api.Data.Entities.Appointment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("text")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<string>("Complaint")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("complaint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("ScheduledOn")
+                        .HasColumnType("date")
+                        .HasColumnName("scheduled_on");
+
+                    b.Property<TimeOnly>("ScheduledTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("scheduled_time");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<Guid?>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_appointments");
+
+                    b.HasAlternateKey("ShopId", "Id")
+                        .HasName("ak_appointments_shop_id_id");
+
+                    b.HasIndex("ShopId", "ScheduledOn")
+                        .HasDatabaseName("ix_appointments_shop_id_scheduled_on");
+
+                    b.HasIndex("ShopId", "WorkOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_appointments_shop_id_work_order_id");
+
+                    b.HasIndex("ShopId", "VehicleId", "ScheduledOn")
+                        .IsUnique()
+                        .HasDatabaseName("ix_appointments_shop_id_vehicle_id_scheduled_on")
+                        .HasFilter("status <> 'cancelled'");
+
+                    b.ToTable("appointments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_appointments_status", "status in ('expected', 'arrived', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_appointments_work_order", "(status = 'arrived') = (work_order_id is not null)");
+                        });
+                });
+
             modelBuilder.Entity("Api.Data.Entities.Customer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -710,6 +782,31 @@ namespace Api.Data.Migrations
                         .HasPrincipalKey("ShopId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_account_transactions_work_orders_shop_id_work_order_id");
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.Appointment", b =>
+                {
+                    b.HasOne("Api.Data.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_appointments_shops_shop_id");
+
+                    b.HasOne("Api.Data.Entities.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "VehicleId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_appointments_vehicles_shop_id_vehicle_id");
+
+                    b.HasOne("Api.Data.Entities.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "WorkOrderId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_appointments_work_orders_shop_id_work_order_id");
                 });
 
             modelBuilder.Entity("Api.Data.Entities.Customer", b =>

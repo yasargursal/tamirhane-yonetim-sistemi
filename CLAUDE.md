@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. Sırada CV metni ve mülakat hazırlığı, sonra 7. adım var. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. Şimdi 7. adımdan randevu ekleniyor: API ve testler bitti, sırada günlük randevu ekranı, sonra "Araç geldi, iş emri aç" düğmesi var. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -105,6 +105,8 @@ erDiagram
   customers ||--o{ vehicles : ""
   customers ||--o{ work_orders : ""
   vehicles ||--o{ work_orders : ""
+  vehicles ||--o{ appointments : ""
+  work_orders |o--o| appointments : ""
   work_orders ||--o{ work_order_items : ""
   work_orders ||--o{ work_order_status_changes : ""
   parts ||--o{ work_order_items : ""
@@ -122,6 +124,7 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `users` | id, full_name, username (unique), password_hash, role (`owner`, `cashier`, `mechanic`), is_active |
 | `customers` | id, full_name, phone?, note? |
 | `vehicles` | id, customer_id, plate, brand?, model?, year? |
+| `appointments` | id, vehicle_id, scheduled_on, scheduled_time, status, complaint, cancel_reason?, work_order_id? |
 | `work_orders` | id, number, customer_id, vehicle_id, assigned_user_id?, status, complaint, diagnosis?, odometer_km?, estimated_delivery_on?, delivered_at? |
 | `work_order_status_changes` | id, work_order_id, old_status?, new_status, user_id |
 | `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, removed_at? |
@@ -132,6 +135,7 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 Kısıtlar ve indeksler:
 
 - `vehicles`: `unique (shop_id, plate)`. Plaka boşluksuz ve büyük harfle saklanır (`34ABC123`), ekranda boşluklu gösterilir.
+- `appointments`: bir aracın aynı güne tek randevusu olur (kısmi unique indeks: `where status <> 'cancelled'`). `work_order_id` yalnızca `arrived` durumunda doludur.
 - `work_orders`: `unique (shop_id, number)`; ayrıca `(shop_id, status)` ve `(shop_id, vehicle_id)` indeksleri.
 - `parts`: `check (quantity_on_hand >= 0)`.
 - `stock_movements`: `unique (shop_id, idempotency_key)`.
@@ -139,6 +143,15 @@ Kısıtlar ve indeksler:
 - `account_transactions`: `(shop_id, customer_id)` indeksi, `unique (shop_id, idempotency_key)`. `charge` artı, `payment` eksi tutardır; `correction` iki yönde olabilir, `cancellation` artıdır ve `cancels_transaction_id` ile iptal ettiği ödemeye bağlanır (`unique (shop_id, cancels_transaction_id)`). `payment_method`: `cash`, `card`, `transfer`.
 
 ## İş kuralları
+
+**Randevu**
+- Durumlar: `expected`, `arrived`, `cancelled`. Yalnızca `expected` randevu değişir. Gelmeyen müşterinin randevusu iptal edilir, nedeni yazılabilir.
+- Randevuyu dükkan girer. Müşterinin kendisinin randevu alması kapsam dışıdır (herkese açık sayfa, SMS doğrulama ve KVKK gerektirir).
+- Aynı saate birden çok randevu verilebilir, çünkü dükkanda birden çok usta olabilir. Ekran uyarır, API engellemez.
+- Gün ve saat dükkanın duvar saatidir (`date` ve `time`), UTC'ye çevrilmez. Geçmiş güne randevu verilmez.
+- Müşteri ayrıca saklanmaz, aracın sahibinden okunur.
+- Araç gelince iş emri aynı transaction içinde açılır ve randevuya bağlanır. İstek tekrar gelirse ikinci iş emri açılmaz, ilki döner.
+- Geniş ekranda sol menüde kendi bölümü olur. Telefonda alt menü dolu olduğu için Araçlar sayfasının üstünde "Bugün beklenenler" olarak görünür (Yaşar'ın kararı).
 
 **İş emri**
 - Durumlar: `waiting`, `in_progress`, `ready`, `delivered`. Sohbette olmayan `cancelled` durumunu da öneriyorum, çünkü müşteri vazgeçebilir.
@@ -187,7 +200,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 
 | İşlem | Usta | Kasiyer | Patron |
 |---|:-:|:-:|:-:|
-| Müşteri, araç ve iş emri görme, ekleme | ✓ | ✓ | ✓ |
+| Müşteri, araç, randevu ve iş emri görme, ekleme | ✓ | ✓ | ✓ |
 | İş emrine parça ve işçilik ekleme | ✓ | ✓ | ✓ |
 | Teslim etme, ödeme alma, borçları görme | | ✓ | ✓ |
 | Stok girişi | | ✓ | ✓ |

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Api.Accounts;
+using Api.Appointments;
 using Api.Auth;
 using Api.Common;
 using Api.Customers;
@@ -75,6 +76,7 @@ app.MapDemoEndpoints();
 app.MapUserEndpoints();
 app.MapCustomerEndpoints();
 app.MapVehicleEndpoints();
+app.MapAppointmentEndpoints();
 app.MapWorkOrderEndpoints();
 app.MapPartEndpoints();
 app.MapAccountEndpoints();
