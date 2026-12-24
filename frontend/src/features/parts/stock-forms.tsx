@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { formatNumber, parseNumber } from '@/lib/format'
+import { formatMoney, formatNumber, parseNumber } from '@/lib/format'
 import { suppliersQuery } from '@/lib/queries'
-import { type Part } from '@/lib/types'
+import { type Part, type PaymentMethod } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
 import {
   ChoiceField,
@@ -11,6 +11,7 @@ import {
   TextField,
 } from '@/components/field'
 import { NumberField } from '@/components/number-field'
+import { paymentMethods } from '@/features/accounts/payment-methods'
 import { parseCost } from './parse-cost'
 import { CostField } from './part-cost'
 import { useChangePart } from './use-change-part'
@@ -32,6 +33,12 @@ export function PurchaseForm({ part, onClose }: Props) {
   const save = useChangePart(part.id, onClose)
   const amount = parseNumber(quantity, 3)
   const unitCost = parseCost(costText)
+  const [paidWith, setPaidWith] = useState<PaymentMethod | 'debt'>('debt')
+  // Kuruş hesabında 0.1 + 0.2 hatası olmasın diye yuvarlanır. Asıl hesabı API yapar.
+  const total =
+    supplierId && isValid(amount) && unitCost
+      ? Math.round(amount! * unitCost * 100) / 100
+      : 0
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -44,6 +51,7 @@ export function PurchaseForm({ part, onClose }: Props) {
         quantity: amount,
         unitCost,
         supplierId: supplierId || null,
+        paidWith: total > 0 && paidWith !== 'debt' ? paidWith : null,
         note: note.trim() || null,
       },
     })
@@ -86,6 +94,28 @@ export function PurchaseForm({ part, onClose }: Props) {
         onChange={setCostText}
         showErrors={showErrors}
       />
+      {total > 0 ? (
+        <div className='space-y-2'>
+          <ChoiceField
+            label='Ödeme'
+            choices={[{ value: 'debt', label: 'Veresiye' }, ...paymentMethods]}
+            value={paidWith}
+            onChange={setPaidWith}
+          />
+          <p className='text-sm text-muted-foreground'>
+            {paidWith === 'debt'
+              ? `Tedarikçiye ${formatMoney(total)} borç yazılacak.`
+              : `${formatMoney(total)} ödendi olarak yazılacak, borç oluşmayacak.`}
+          </p>
+        </div>
+      ) : (
+        supplierId &&
+        unitCost === null && (
+          <p className='text-sm text-muted-foreground'>
+            Alış fiyatı yazılmazsa tedarikçiye borç yazılmaz.
+          </p>
+        )
+      )}
       <TextField
         label='Not (isteğe bağlı)'
         value={note}

@@ -246,7 +246,7 @@ public static class WorkOrderEndpoints
                 UnitCost = part.PurchasePrice,
             };
             db.Add(item);
-            return await stock.TryChangeAsync(part.Id, -request.Quantity, StockMovementReason.WorkOrder, item.Id)
+            return await stock.TryChangeAsync(part.Id, -request.Quantity, StockMovementReason.WorkOrder, item.Id) is not null
                 ? null
                 : Problems.Conflict($"Stok yetersiz: {part.Name}");
         });

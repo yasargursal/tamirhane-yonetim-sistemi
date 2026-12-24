@@ -394,6 +394,10 @@ namespace Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CancelsMovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancels_movement_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -449,6 +453,10 @@ namespace Api.Data.Migrations
                     b.HasAlternateKey("ShopId", "Id")
                         .HasName("ak_stock_movements_shop_id_id");
 
+                    b.HasIndex("ShopId", "CancelsMovementId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_movements_shop_id_cancels_movement_id");
+
                     b.HasIndex("ShopId", "IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("ix_stock_movements_shop_id_idempotency_key");
@@ -467,9 +475,11 @@ namespace Api.Data.Migrations
 
                     b.ToTable("stock_movements", null, t =>
                         {
+                            t.HasCheckConstraint("ck_stock_movements_cancels", "(reason = 'purchase_cancellation') = (cancels_movement_id is not null)");
+
                             t.HasCheckConstraint("ck_stock_movements_quantity_change", "quantity_change <> 0");
 
-                            t.HasCheckConstraint("ck_stock_movements_reason", "reason in ('purchase', 'work_order', 'return', 'correction')");
+                            t.HasCheckConstraint("ck_stock_movements_reason", "reason in ('purchase', 'work_order', 'return', 'correction', 'purchase_cancellation')");
 
                             t.HasCheckConstraint("ck_stock_movements_supplier", "supplier_id is null or reason = 'purchase'");
 
@@ -525,6 +535,98 @@ namespace Api.Data.Migrations
                         .HasDatabaseName("ix_suppliers_shop_id_name");
 
                     b.ToTable("suppliers", (string)null);
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.SupplierTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("CancelsTransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancels_transaction_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasColumnType("text")
+                        .HasColumnName("payment_method");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<Guid?>("StockMovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_movement_id");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_transactions");
+
+                    b.HasAlternateKey("ShopId", "Id")
+                        .HasName("ak_supplier_transactions_shop_id_id");
+
+                    b.HasIndex("StockMovementId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_transactions_stock_movement_id")
+                        .HasFilter("type = 'purchase'");
+
+                    b.HasIndex("ShopId", "CancelsTransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_transactions_shop_id_cancels_transaction_id");
+
+                    b.HasIndex("ShopId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_transactions_shop_id_idempotency_key");
+
+                    b.HasIndex("ShopId", "StockMovementId")
+                        .HasDatabaseName("ix_supplier_transactions_shop_id_stock_movement_id");
+
+                    b.HasIndex("ShopId", "SupplierId")
+                        .HasDatabaseName("ix_supplier_transactions_shop_id_supplier_id");
+
+                    b.HasIndex("ShopId", "UserId")
+                        .HasDatabaseName("ix_supplier_transactions_shop_id_user_id");
+
+                    b.ToTable("supplier_transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_transactions_cancels", "(type = 'cancellation') = (cancels_transaction_id is not null)");
+
+                            t.HasCheckConstraint("ck_supplier_transactions_payment_method", "payment_method in ('cash', 'card', 'transfer')");
+
+                            t.HasCheckConstraint("ck_supplier_transactions_type_amount", "(type = 'purchase' and amount > 0 and stock_movement_id is not null) or (type = 'payment' and amount < 0) or (type in ('correction', 'cancellation') and amount <> 0)");
+                        });
                 });
 
             modelBuilder.Entity("Api.Data.Entities.User", b =>
@@ -1013,6 +1115,13 @@ namespace Api.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_stock_movements_shops_shop_id");
 
+                    b.HasOne("Api.Data.Entities.StockMovement", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "CancelsMovementId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_movements_stock_movements_shop_id_cancels_movement_id");
+
                     b.HasOne("Api.Data.Entities.Part", null)
                         .WithMany()
                         .HasForeignKey("ShopId", "PartId")
@@ -1052,6 +1161,46 @@ namespace Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_suppliers_shops_shop_id");
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.SupplierTransaction", b =>
+                {
+                    b.HasOne("Api.Data.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_transactions_shops_shop_id");
+
+                    b.HasOne("Api.Data.Entities.SupplierTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "CancelsTransactionId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_transactions_supplier_transactions_shop_id_cancels");
+
+                    b.HasOne("Api.Data.Entities.StockMovement", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "StockMovementId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_transactions_stock_movements_shop_id_stock_movemen");
+
+                    b.HasOne("Api.Data.Entities.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "SupplierId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_transactions_suppliers_shop_id_supplier_id");
+
+                    b.HasOne("Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "UserId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_transactions_users_shop_id_user_id");
                 });
 
             modelBuilder.Entity("Api.Data.Entities.User", b =>

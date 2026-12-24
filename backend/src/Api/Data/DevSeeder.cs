@@ -60,10 +60,24 @@ public static class DevSeeder
         db.AddRange(oil, filter, brakePad);
         var supplier = new Supplier { ShopId = shop.Id, Name = "Uydurma Yedek Parça", ContactName = "Deniz Örnek", Phone = "0500 000 00 05" };
         db.Add(supplier);
-        db.AddRange(
+        var purchases = new[]
+        {
             Purchase(oil, owner, 20, supplier),
             Purchase(filter, owner, 5, supplier),
-            Purchase(brakePad, owner, 1, supplier));
+            Purchase(brakePad, owner, 1, supplier),
+        };
+        db.AddRange(purchases);
+        // Alımların toplamı 5600 + 1100 + 1050 = 7750 TL, 5000 TL'si ödendi, 2750 TL borç.
+        db.AddRange(purchases.Select(p => new SupplierTransaction
+        {
+            ShopId = shop.Id, SupplierId = supplier.Id, UserId = owner.Id, Type = SupplierTransactionType.Purchase,
+            StockMovementId = p.Id, Amount = p.QuantityChange * p.UnitCost!.Value,
+        }));
+        db.Add(new SupplierTransaction
+        {
+            ShopId = shop.Id, SupplierId = supplier.Id, UserId = owner.Id, Type = SupplierTransactionType.Payment,
+            Amount = -5000, PaymentMethod = PaymentMethod.Transfer,
+        });
 
         // Teslim edilmiş iş: 4,5 x 400 + 350 + 750 = 2900 TL, 2000 TL'si ödendi, 900 TL veresiye.
         var delivered = new WorkOrder

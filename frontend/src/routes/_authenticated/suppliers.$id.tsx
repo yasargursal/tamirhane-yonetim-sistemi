@@ -12,11 +12,14 @@ import { ApiError, api } from '@/lib/api'
 import { formatDate, formatMoney, formatNumber } from '@/lib/format'
 import { meQuery, supplierPurchasesQuery, supplierQuery } from '@/lib/queries'
 import { type Supplier, type SupplierPurchase } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmAction } from '@/components/confirm-action'
 import { ErrorMessage, LoadError } from '@/components/error-message'
 import { PhoneButton } from '@/components/phone-button'
+import { CancelPurchaseForm } from '@/features/suppliers/cancel-purchase-form'
+import { SupplierAccountSection } from '@/features/suppliers/supplier-account'
 import { SupplierForm } from '@/features/suppliers/supplier-form'
 
 export const Route = createFileRoute('/_authenticated/suppliers/$id')({
@@ -89,6 +92,7 @@ function Detail({ supplier }: { supplier: Supplier }) {
       )}
       {me.role === 'owner' && (
         <>
+          <SupplierAccountSection id={supplier.id} />
           <Purchases id={supplier.id} />
           {!editing && (
             <ToggleActive key={String(supplier.isActive)} supplier={supplier} />
@@ -150,35 +154,59 @@ function Purchases({ id }: { id: string }) {
 }
 
 function PurchaseRow({ purchase }: { purchase: SupplierPurchase }) {
-  const { unitCost, total } = purchase
+  const { unitCost, total, isCancelled } = purchase
+  const [cancelling, setCancelling] = useState(false)
   return (
-    <li className='flex items-start justify-between gap-3 py-3'>
-      <div className='min-w-0'>
-        <Link
-          to='/parts/$id'
-          params={{ id: purchase.partId }}
-          className='-my-2 inline-flex min-h-11 items-center font-medium break-words text-primary underline underline-offset-4'
+    <li className='py-3'>
+      <div className='flex items-start justify-between gap-3'>
+        <div className='min-w-0'>
+          <Link
+            to='/parts/$id'
+            params={{ id: purchase.partId }}
+            className='-my-2 inline-flex min-h-11 items-center font-medium break-words text-primary underline underline-offset-4'
+          >
+            {purchase.partName}
+          </Link>
+          <p className='tabular-nums'>
+            {formatNumber(purchase.quantity)} {purchase.unit}
+            {unitCost !== null && ` × ${formatMoney(unitCost)}`}
+            {isCancelled && ' (iptal edildi)'}
+          </p>
+          {purchase.note && <p className='break-words'>{purchase.note}</p>}
+          <p className='text-sm text-muted-foreground'>
+            {formatDate(purchase.createdAt)}, {purchase.userName}
+          </p>
+        </div>
+        <p
+          className={cn(
+            'shrink-0 text-right font-semibold tabular-nums',
+            isCancelled && 'text-muted-foreground line-through'
+          )}
         >
-          {purchase.partName}
-        </Link>
-        <p className='tabular-nums'>
-          {formatNumber(purchase.quantity)} {purchase.unit}
-          {unitCost !== null && ` × ${formatMoney(unitCost)}`}
-        </p>
-        {purchase.note && <p className='break-words'>{purchase.note}</p>}
-        <p className='text-sm text-muted-foreground'>
-          {formatDate(purchase.createdAt)}, {purchase.userName}
+          {total === null ? (
+            <span className='text-sm font-normal text-muted-foreground'>
+              Fiyat yazılmadı
+            </span>
+          ) : (
+            formatMoney(total)
+          )}
         </p>
       </div>
-      <p className='shrink-0 text-right font-semibold tabular-nums'>
-        {total === null ? (
-          <span className='text-sm font-normal text-muted-foreground'>
-            Fiyat yazılmadı
-          </span>
+      {!isCancelled &&
+        (cancelling ? (
+          <CancelPurchaseForm
+            purchase={purchase}
+            onClose={() => setCancelling(false)}
+          />
         ) : (
-          formatMoney(total)
-        )}
-      </p>
+          <Button
+            variant='outline'
+            className='mt-2 h-11 bg-card'
+            onClick={() => setCancelling(true)}
+          >
+            Alımı iptal et
+          </Button>
+        ))}
     </li>
   )
 }

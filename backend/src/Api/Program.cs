@@ -83,6 +83,7 @@ app.MapAppointmentEndpoints();
 app.MapWorkOrderEndpoints();
 app.MapPartEndpoints();
 app.MapSupplierEndpoints();
+app.MapSupplierAccountEndpoints();
 app.MapAccountEndpoints();
 app.MapCollectionEndpoints();
 app.MapProfitEndpoints();

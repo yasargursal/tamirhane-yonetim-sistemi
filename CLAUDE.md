@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi ile işlem kaydı ekranı da eklendi. Araç hazır olunca WhatsApp ile haber verme düğmesi ve bakım hatırlatma listesi eklendi. Tedarikçi ve satın alma modülü (Yaşar istedi) üç adımda yapılıyor: 1) tedarikçi kaydı ve alım geçmişi bitti, 2) tedarikçiye borç, 3) satın alma siparişi. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi ile işlem kaydı ekranı da eklendi. Araç hazır olunca WhatsApp ile haber verme düğmesi ve bakım hatırlatma listesi eklendi. Tedarikçi ve satın alma modülü (Yaşar istedi) üç adımda yapılıyor: 1) tedarikçi kaydı ve alım geçmişi bitti, 2) tedarikçiye borç bitti, 3) satın alma siparişi. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -114,6 +114,8 @@ erDiagram
   parts ||--o{ stock_movements : ""
   shops ||--o{ suppliers : ""
   suppliers ||--o{ stock_movements : ""
+  suppliers ||--o{ supplier_transactions : ""
+  stock_movements ||--o{ supplier_transactions : ""
   work_order_items ||--o{ stock_movements : ""
   customers ||--o{ account_transactions : ""
   work_orders ||--o{ account_transactions : ""
@@ -134,7 +136,8 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `work_order_items` | id, work_order_id, type (`part`, `labor`), part_id?, description, quantity, unit_price, unit_cost?, removed_at? |
 | `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, purchase_price?, is_active |
 | `suppliers` | id, name, contact_name?, phone?, note?, is_active |
-| `stock_movements` | id, part_id, supplier_id?, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`), unit_cost?, work_order_item_id?, user_id, note?, idempotency_key? |
+| `stock_movements` | id, part_id, supplier_id?, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`, `purchase_cancellation`), unit_cost?, work_order_item_id?, cancels_movement_id?, user_id, note?, idempotency_key? |
+| `supplier_transactions` | id, supplier_id, type (`purchase`, `payment`, `correction`, `cancellation`), amount, payment_method?, stock_movement_id?, cancels_transaction_id?, user_id, note?, idempotency_key? |
 | `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`, `cancellation`), amount, payment_method?, cancels_transaction_id?, user_id, note?, idempotency_key? |
 | `audit_entries` | id, user_id, action (`created`, `updated`, `removed`), entity, entity_id, subject_id, changes (jsonb) |
 
@@ -146,6 +149,7 @@ Kısıtlar ve indeksler:
 - `parts`: `check (quantity_on_hand >= 0)`.
 - `stock_movements`: `unique (shop_id, idempotency_key)`.
 - `suppliers`: `unique (shop_id, name)`. `stock_movements.supplier_id` yalnızca `purchase` hareketinde dolu olabilir.
+- `supplier_transactions`: `purchase` artı, `payment` eksi tutardır. Bir stok girişi bir kez borç yazar (kısmi unique indeks), bir kayıt bir kez iptal edilir. Alım iptali de `unique (shop_id, cancels_movement_id)` ile bir kez yapılır.
 - `work_order_items`: `quantity > 0`. `part` satırında `part_id` dolu, `labor` satırında boş olmalı.
 - `account_transactions`: `(shop_id, customer_id)` indeksi, `unique (shop_id, idempotency_key)`. `charge` artı, `payment` eksi tutardır; `correction` iki yönde olabilir, `cancellation` artıdır ve `cancels_transaction_id` ile iptal ettiği ödemeye bağlanır (`unique (shop_id, cancels_transaction_id)`). `payment_method`: `cash`, `card`, `transfer`.
 
@@ -210,6 +214,13 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 - Tedarikçi stok girişinde seçilir ve isteğe bağlıdır. Alım geçmişi ayrı tabloda tutulmaz, `purchase` hareketlerinden okunur.
 - Tedarikçi silinmez, patron `is_active` ile kaldırır ve geri getirebilir. Kaldırılan tedarikçiye yeni alım yazılamaz.
 - Kasiyer tedarikçiyi görür, ekler ve düzeltir. Alım geçmişi alış fiyatı içerdiği için yalnızca patrona açıktır (`/suppliers/{id}/purchases`). Usta tedarikçileri göremez.
+- Tedarikçi ve alış fiyatı yazılan stok girişi tedarikçiye borç yazar (miktar x fiyat). Peşin ödendiyse (`paidWith`) aynı transaction içinde ödeme de yazılır. Fiyat yazılmazsa borç oluşmaz.
+- Borç hareketlerin toplamıdır, müşteri hesabıyla aynı kurallar geçerlidir: ödeme borçtan fazla olamaz, `Idempotency-Key` istenir, hatalı kayıt ters kayıtla düzeltilir. Arayüzde de aynı formlar kullanılır (`account-forms.tsx`, farklar `account-target.ts` içinde).
+- Yanlış alımı patron iptal eder: miktar stoktan düşer, o alımla yazılan borç ve peşin ödeme geri alınır. Sonradan yapılan ödemeye dokunulmaz, hesap eksiye düşerse tedarikçi dükkana borçludur. Parça kullanıldıysa ve stok yetmiyorsa alım iptal edilemez. Parçanın son alış fiyatı değişmez.
+- Kilit sırası önce parça, sonra tedarikçidir. Ters sırada iki işlem birbirini kilitleyebilir.
+- Hesabı kapalı olmayan tedarikçi kaldırılamaz.
+- Tedarikçi borcu ve hesabı yalnızca patrona açıktır, çünkü tutarlar alış fiyatını ele verir. Kasiyer stok girişinde peşin veya veresiye seçebilir.
+- Tedarikçiye ödenen para özetteki tahsilattan ve kârdan düşülmez. Kâr, parça satılınca alış fiyatıyla zaten hesaplanır; ödeme de düşülseydi maliyet iki kez sayılırdı.
 - Telefonda alt menü dolu olduğu için Stok sayfasından açılır (`/suppliers`).
 
 **Veresiye**
@@ -234,7 +245,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 - Yeni tablo veya alan eklenince `AuditLog` içinde yazılacak ya da bilerek atlanacak diye belirtilir, yoksa test düşer.
 - `ExecuteUpdate` ve ham SQL kayda geçmez. Stok miktarı ve girişte güncellenen alış fiyatı bu yüzden stok hareketinin kaydından okunur. Bunlarla yeni bir değişiklik yapılacaksa kaydı ayrıca düşün.
 - Şifre ve özeti asla yazılmaz, yalnızca "şifresi değişti" bilgisi tutulur.
-- Teslimin borcu ve iş emrinden gelen stok hareketleri ayrıca yazılmaz, çünkü asıl işlem zaten kayıtlıdır. Giriş ve çıkışlar kaydedilmez.
+- Teslimin borcu, stok girişinin tedarikçiye yazdığı borç ve iş emrinden gelen stok hareketleri ayrıca yazılmaz, çünkü asıl işlem zaten kayıtlıdır. Giriş ve çıkışlar kaydedilmez.
 - Kayıtlar uygulamadan değiştirilemez ve silinemez. Yalnızca patrona açıktır (`/activity`), hesap menüsünden açılır. Eski telefon ve adları da tuttuğu için KVKK çalışmasında saklama süresi belirlenmeli.
 
 **Yetki**
@@ -246,7 +257,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 | Teslim etme, ödeme alma, borçları görme | | ✓ | ✓ |
 | Stok girişi, tedarikçi görme ve düzeltme | | ✓ | ✓ |
 | Fiyat, stok ve hesap düzeltme, ödeme iptali, kullanıcı yönetimi | | | ✓ |
-| Özet ekranı, alış fiyatı, alım geçmişi, kâr ve işlem kaydı | | | ✓ |
+| Özet ekranı, alış fiyatı, alım geçmişi ve iptali, tedarikçi hesabı, kâr ve işlem kaydı | | | ✓ |
 
 - `shop_id` hiçbir zaman istekten alınmaz, oturumdaki kullanıcıdan okunur. EF Core global query filter ile tüm sorgulara uygulanır. Ham SQL'de filtreyi elle yaz. `IgnoreQueryFilters` yalnızca giriş, oturum doğrulama ve başlangıç verisinde kullanılır. Başka dükkana yazmayı `AppDbContext.SaveChanges` içindeki kontrol engeller.
 - Yetki kontrolü backend'de yapılır, arayüzde düğmeyi gizlemek yetmez.

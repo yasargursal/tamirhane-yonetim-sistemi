@@ -21,6 +21,8 @@ import {
   type StatusChange,
   type StockMovement,
   type Supplier,
+  type SupplierAccount,
+  type SupplierBalance,
   type SupplierPurchase,
   type User,
   type VehicleHistory,
@@ -231,6 +233,18 @@ export const supplierPurchasesQuery = (id: string) =>
     initialPageParam: null as string | null,
     getNextPageParam: (page) =>
       page.length === PAGE_SIZE ? page[page.length - 1].id : null,
+  })
+
+export const supplierBalancesQuery = queryOptions({
+  queryKey: ['suppliers', 'balances'],
+  queryFn: () => api<SupplierBalance[]>('/suppliers/balances'),
+})
+
+export const supplierAccountQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['suppliers', 'account', id],
+    queryFn: () =>
+      api<SupplierAccount>(`/suppliers/${encodeURIComponent(id)}/account`),
   })
 
 export const debtorsQuery = queryOptions({

@@ -3,6 +3,7 @@ using Api.Auth;
 using Api.Common;
 using Api.Data;
 using Api.Data.Entities;
+using Api.Suppliers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,11 +27,15 @@ public record UpdatePartRequest(
     [Required] bool? IsActive);
 
 /// <summary>UnitCost yazılırsa parçanın alış fiyatı da güncellenir, boşsa eskisi kalır.</summary>
+/// <param name="PaidWith">Tedarikçiye peşin ödendiyse yöntemi. Boşsa tutar tedarikçiye borç yazılır.</param>
 public record PurchaseRequest(
     [Range(0.001, 99_999), DecimalPlaces(3)] decimal Quantity,
     [Range(0, 9_999_999), DecimalPlaces(2)] decimal? UnitCost,
     [MaxLength(500)] string? Note,
-    Guid? SupplierId);
+    Guid? SupplierId,
+    PaymentMethod? PaidWith);
+
+public record PurchaseCancellationRequest([Required, MaxLength(500)] string Note);
 
 public record PartCost([Range(0, 9_999_999), DecimalPlaces(2)] decimal? PurchasePrice);
 
@@ -50,6 +55,7 @@ public record StockMovementResponse(
 public static class PartEndpoints
 {
     private const int MaxResults = 100;
+    private const decimal MaxPurchaseTotal = 9_999_999;
 
     public static void MapPartEndpoints(this IEndpointRouteBuilder app)
     {
@@ -63,6 +69,7 @@ public static class PartEndpoints
         group.MapPut("/{id:guid}/cost", UpdateCostAsync).RequireAuthorization(AuthSetup.OwnerOnly);
         group.MapGet("/{id:guid}/movements", ListMovementsAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
         group.MapPost("/{id:guid}/purchases", PurchaseAsync).RequireAuthorization(AuthSetup.CashierOrOwner);
+        group.MapPost("/{id:guid}/purchases/{movementId:guid}/cancellation", CancelPurchaseAsync).RequireAuthorization(AuthSetup.OwnerOnly);
         group.MapPost("/{id:guid}/corrections", CorrectAsync).RequireAuthorization(AuthSetup.OwnerOnly);
     }
 
@@ -166,10 +173,50 @@ public static class PartEndpoints
             .ToListAsync());
     }
 
-    private static Task<IResult> PurchaseAsync(
+    private static async Task<IResult> PurchaseAsync(
         Guid id, PurchaseRequest request, [FromHeader(Name = Idempotency.Header)] Guid? key,
         AppDbContext db, CurrentUser currentUser, StockService stock) =>
-        ChangeStockAsync(id, key, request.Quantity, StockMovementReason.Purchase, request.Note, db, currentUser, stock, request.UnitCost, request.SupplierId);
+        request.PaidWith is not null && (request.SupplierId is null || request.UnitCost is null)
+            ? Problems.BadRequest("Ödeme yazmak için tedarikçi ve alış fiyatı gerekli.")
+            : request.Quantity * request.UnitCost > MaxPurchaseTotal
+            ? Problems.BadRequest("Alımın toplam tutarı çok büyük. Miktarı ve fiyatı kontrol et.")
+            : await ChangeStockAsync(id, key, request.Quantity, StockMovementReason.Purchase, request.Note, db, currentUser, stock,
+                request.UnitCost, request.SupplierId, request.PaidWith);
+
+    /// <summary>
+    /// Yanlış girilen alımı geri alır: miktar stoktan düşer, tedarikçiye yazılan borç ve peşin ödeme ters kayıtla kapanır.
+    /// Parçanın son alış fiyatı değişmez, gerekirse patron düzeltir.
+    /// </summary>
+    private static async Task<IResult> CancelPurchaseAsync(
+        Guid id, Guid movementId, PurchaseCancellationRequest request, AppDbContext db, CurrentUser currentUser, StockService stock)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        // Stok girişiyle aynı sıra: önce parça, sonra tedarikçi. Ters sırada iki işlem birbirini kilitleyebilirdi.
+        if (await LockPartAsync(id, currentUser.ShopId!.Value, db) is null) return PartNotFound();
+        var purchase = await db.StockMovements.AsNoTracking().SingleOrDefaultAsync(m =>
+            m.Id == movementId && m.PartId == id && m.Reason == StockMovementReason.Purchase);
+        if (purchase is null) return Problems.NotFound("Stok girişi bulunamadı.");
+
+        if (!await db.StockMovements.AnyAsync(m => m.CancelsMovementId == movementId))
+        {
+            if (purchase.SupplierId is { } supplierId)
+                await SupplierAccountEndpoints.LockAsync(supplierId, currentUser.ShopId!.Value, db);
+            if (await stock.TryChangeAsync(id, -purchase.QuantityChange, StockMovementReason.PurchaseCancellation,
+                note: request.Note, cancelsMovementId: movementId) is null)
+                return Problems.Conflict("Bu alımdan gelen parçanın bir kısmı kullanılmış, stok yetmediği için iptal edilemez.");
+            await SupplierAccountEndpoints.CancelPurchaseAsync(movementId, request.Note, db, currentUser);
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        return Results.Ok(await ReadAsync(id, db));
+    }
+
+    /// <summary>Parça kilitlenir: aynı anda gelen iki kopyadan ikincisi, birincinin yazdığı hareketi görür.</summary>
+    private static Task<Part?> LockPartAsync(Guid id, Guid shopId, AppDbContext db) =>
+        db.Parts
+            .FromSql($"SELECT * FROM parts WHERE id = {id} AND shop_id = {shopId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync();
 
     private static async Task<IResult> CorrectAsync(
         Guid id, StockCorrectionRequest request, [FromHeader(Name = Idempotency.Header)] Guid? key,
@@ -180,38 +227,44 @@ public static class PartEndpoints
 
     private static async Task<IResult> ChangeStockAsync(
         Guid id, Guid? key, decimal change, StockMovementReason reason, string? note,
-        AppDbContext db, CurrentUser currentUser, StockService stock, decimal? unitCost = null, Guid? supplierId = null)
+        AppDbContext db, CurrentUser currentUser, StockService stock, decimal? unitCost = null, Guid? supplierId = null, PaymentMethod? paidWith = null)
     {
         if (key is null) return Idempotency.KeyMissing();
 
         var shopId = currentUser.ShopId!.Value;
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        // Parça kilitlenir: aynı anda gelen iki kopyadan ikincisi, birincinin yazdığı hareketi görür.
-        var part = await db.Parts
-            .FromSql($"SELECT * FROM parts WHERE id = {id} AND shop_id = {shopId} FOR UPDATE")
-            .AsNoTracking()
-            .SingleOrDefaultAsync();
-        if (part is null) return PartNotFound();
+        if (await LockPartAsync(id, shopId, db) is null) return PartNotFound();
 
         var earlier = await db.StockMovements.AsNoTracking().SingleOrDefaultAsync(m => m.IdempotencyKey == key);
         if (earlier is not null)
             return earlier.PartId == id && earlier.Reason == reason && earlier.QuantityChange == change
                 && earlier.UnitCost == unitCost && earlier.SupplierId == supplierId
+                && await PaidWithAsync(earlier.Id, db) == paidWith
                 ? Results.Ok(await ReadAsync(id, db))
                 : Idempotency.KeyReused();
 
-        if (supplierId is not null && !await db.Suppliers.AnyAsync(s => s.Id == supplierId && s.IsActive))
+        if (supplierId is { } supplier && await SupplierAccountEndpoints.LockAsync(supplier, shopId, db) is not { IsActive: true })
             return Problems.BadRequest("Tedarikçi bulunamadı.");
 
-        if (!await stock.TryChangeAsync(id, change, reason, note: note, idempotencyKey: key, unitCost: unitCost, supplierId: supplierId))
+        var movement = await stock.TryChangeAsync(id, change, reason, note: note, idempotencyKey: key, unitCost: unitCost, supplierId: supplierId);
+        if (movement is null)
             return Problems.Conflict("Stok sıfırın altına düşemez.");
         if (unitCost is not null)
             await db.Parts.Where(p => p.Id == id).ExecuteUpdateAsync(set => set.SetProperty(p => p.PurchasePrice, unitCost));
+        if (supplierId is not null && unitCost is not null)
+            SupplierAccountEndpoints.AddPurchase(
+                supplierId.Value, movement.Id, WorkOrderItem.CalculateTotal(change, unitCost.Value), paidWith, db, currentUser);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return Results.Ok(await ReadAsync(id, db));
     }
+
+    private static Task<PaymentMethod?> PaidWithAsync(Guid movementId, AppDbContext db) =>
+        db.SupplierTransactions
+            .Where(t => t.StockMovementId == movementId && t.Type == SupplierTransactionType.Payment)
+            .Select(t => t.PaymentMethod)
+            .SingleOrDefaultAsync();
 
     private static Task<PartResponse> ReadAsync(Guid id, AppDbContext db) =>
         SelectResponse(db.Parts.Where(p => p.Id == id)).SingleAsync();

@@ -142,7 +142,12 @@ export type PaymentMethod = 'cash' | 'card' | 'transfer'
 export type StockMovement = {
   id: string
   quantityChange: number
-  reason: 'purchase' | 'work_order' | 'return' | 'correction'
+  reason:
+    | 'purchase'
+    | 'work_order'
+    | 'return'
+    | 'correction'
+    | 'purchase_cancellation'
   workOrderNumber: number | null
   supplierName: string | null
   userName: string
@@ -171,6 +176,25 @@ export type SupplierPurchase = {
   userName: string
   note: string | null
   createdAt: string
+  isCancelled: boolean
+}
+
+export type SupplierBalance = { supplierId: string; balance: number }
+export type SupplierTransaction = {
+  id: string
+  type: 'purchase' | 'payment' | 'correction' | 'cancellation'
+  amount: number
+  paymentMethod: PaymentMethod | null
+  /** Alımla birlikte yazılan borç ve ödemede dolu */
+  partName: string | null
+  userName: string
+  note: string | null
+  createdAt: string
+  isCancelled: boolean
+}
+/** Bakiye artıysa dükkan tedarikçiye borçludur. */
+export type SupplierAccount = SupplierBalance & {
+  transactions: SupplierTransaction[]
 }
 
 export type Debtor = {

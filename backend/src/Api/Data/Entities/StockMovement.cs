@@ -1,6 +1,6 @@
 namespace Api.Data.Entities;
 
-public enum StockMovementReason { Purchase, WorkOrder, Return, Correction }
+public enum StockMovementReason { Purchase, WorkOrder, Return, Correction, PurchaseCancellation }
 
 public class StockMovement : ShopEntity
 {
@@ -14,6 +14,9 @@ public class StockMovement : ShopEntity
 
     /// <summary>Stok girişinde parçanın alındığı firma. Yazılmamış olabilir.</summary>
     public Guid? SupplierId { get; set; }
+
+    /// <summary>Yalnızca alım iptalinde dolu: hangi stok girişinin geri alındığı.</summary>
+    public Guid? CancelsMovementId { get; set; }
     public Guid? WorkOrderItemId { get; set; }
     public Guid UserId { get; set; }
     public string? Note { get; set; }

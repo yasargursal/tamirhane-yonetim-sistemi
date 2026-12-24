@@ -21,7 +21,7 @@ Görüntülerdeki bütün kişi, telefon ve plakalar uydurmadır.
 - Parça ve işçilik; eklenen parça stoktan düşer, iptalde geri döner
 - Veresiye takibi, kısmi ödeme, ödeme iptali, patron için günlük ve aylık özet
 - Alış fiyatı ve kâr takibi, yalnızca patrona açık
-- Tedarikçi kaydı ve tedarikçiye göre alım geçmişi
+- Tedarikçi kaydı, alım geçmişi, tedarikçiye borç ve ödeme takibi
 - Araç hazır olunca müşteriye hazır WhatsApp mesajı
 - Bakım hatırlatma: zamanı yaklaşan araçların listesi, tek dokunuşla mesaj veya randevu
 - İşlem kaydı: kim, neyi, ne zaman değiştirdi

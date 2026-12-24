@@ -16,6 +16,7 @@ import {
   CorrectionForm,
   PaymentForm,
 } from '@/features/accounts/account-forms'
+import { customerAccount } from '@/features/accounts/account-target'
 import { paymentMethods } from '@/features/accounts/payment-methods'
 
 export const Route = createFileRoute('/_authenticated/accounts/$customerId')({
@@ -54,6 +55,7 @@ function AccountDetail({ account }: { account: Account }) {
   const [cancellingId, setCancellingId] = useState<string | null>(null)
   const close = () => setForm(null)
   const hasDebt = account.balance > 0
+  const target = customerAccount(account.customerId)
 
   return (
     <>
@@ -72,10 +74,14 @@ function AccountDetail({ account }: { account: Account }) {
         </p>
       </div>
       {form === 'payment' && hasDebt && (
-        <PaymentForm account={account} onClose={close} />
+        <PaymentForm
+          target={target}
+          balance={account.balance}
+          onClose={close}
+        />
       )}
       {form === 'correction' && (
-        <CorrectionForm account={account} onClose={close} />
+        <CorrectionForm target={target} onClose={close} />
       )}
       {form !== 'correction' && !(form === 'payment' && hasDebt) && (
         <div className='flex flex-wrap gap-3'>
@@ -137,7 +143,7 @@ function AccountDetail({ account }: { account: Account }) {
                   !transaction.isCancelled &&
                   (cancellingId === transaction.id ? (
                     <CancelPaymentForm
-                      account={account}
+                      target={target}
                       payment={transaction}
                       onClose={() => setCancellingId(null)}
                     />

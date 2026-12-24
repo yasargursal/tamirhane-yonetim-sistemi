@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
-import { meQuery, suppliersQuery } from '@/lib/queries'
+import { formatMoney } from '@/lib/format'
+import { meQuery, supplierBalancesQuery, suppliersQuery } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
@@ -22,6 +23,16 @@ function SuppliersPage() {
     error,
     refetch,
   } = useQuery(suppliersQuery(show === 'all'))
+  // Borç alış fiyatını ele verdiği için yalnızca patron görür, API de başkasına vermez.
+  const balances = useQuery({
+    ...supplierBalancesQuery,
+    enabled: me.role === 'owner',
+  })
+  const balanceOf = (id: string) =>
+    balances.data?.find((b) => b.supplierId === id)?.balance ?? 0
+  const totalDebt = (balances.data ?? [])
+    .filter((b) => b.balance > 0)
+    .reduce((sum, b) => sum + b.balance, 0)
   const navigate = useNavigate()
 
   return (
@@ -62,6 +73,17 @@ function SuppliersPage() {
           onChange={setShow}
         />
       )}
+      {balances.error && (
+        <LoadError error={balances.error} onRetry={balances.refetch} />
+      )}
+      {totalDebt > 0 && (
+        <p className='flex items-baseline justify-between gap-3'>
+          <span>Tedarikçilere toplam borç</span>
+          <span className='text-xl font-bold tabular-nums'>
+            {formatMoney(totalDebt)}
+          </span>
+        </p>
+      )}
       {error ? (
         <LoadError error={error} onRetry={refetch} />
       ) : !suppliers ? (
@@ -78,18 +100,32 @@ function SuppliersPage() {
               <Link
                 to='/suppliers/$id'
                 params={{ id: supplier.id }}
-                className='flex min-h-16 flex-col justify-center px-4 py-3 outline-none hover:bg-accent focus-visible:bg-accent'
+                className='flex min-h-16 items-center justify-between gap-3 px-4 py-3 outline-none hover:bg-accent focus-visible:bg-accent'
               >
-                <span className='font-medium break-words'>{supplier.name}</span>
-                <span className='text-sm break-words text-muted-foreground'>
-                  {[
-                    supplier.contactName,
-                    supplier.phone,
-                    !supplier.isActive && 'Kaldırıldı',
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}
+                <span className='min-w-0'>
+                  <span className='block font-medium break-words'>
+                    {supplier.name}
+                  </span>
+                  <span className='block text-sm break-words text-muted-foreground'>
+                    {[
+                      supplier.contactName,
+                      supplier.phone,
+                      !supplier.isActive && 'Kaldırıldı',
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </span>
                 </span>
+                {balanceOf(supplier.id) !== 0 && (
+                  <span className='shrink-0 text-right font-semibold tabular-nums'>
+                    {formatMoney(Math.abs(balanceOf(supplier.id)))}
+                    {balanceOf(supplier.id) < 0 && (
+                      <span className='block text-sm font-normal text-muted-foreground'>
+                        Alacak
+                      </span>
+                    )}
+                  </span>
+                )}
               </Link>
             </li>
           ))}

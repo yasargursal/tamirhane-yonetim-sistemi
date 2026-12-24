@@ -93,6 +93,7 @@ function SubjectLink({ entry }: { entry: AuditEntry }) {
         </Link>
       )
     case 'supplier':
+    case 'supplier_transaction':
       return (
         <Link to='/suppliers/$id' params={{ id }} className={linkClass}>
           {subject}

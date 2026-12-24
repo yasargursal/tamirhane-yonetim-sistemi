@@ -19,7 +19,10 @@ export const topics = {
     entities: ['customer', 'vehicle'],
   },
   stock: { label: 'Stok ve fiyat', entities: ['part', 'stock_movement'] },
-  suppliers: { label: 'Tedarikçiler', entities: ['supplier'] },
+  suppliers: {
+    label: 'Tedarikçiler',
+    entities: ['supplier', 'supplier_transaction'],
+  },
   accounts: { label: 'Ödeme ve borç', entities: ['account_transaction'] },
   users: { label: 'Kullanıcılar', entities: ['user'] },
 } as const
@@ -128,7 +131,7 @@ export function changeLines({ entity, action, subject, changes }: AuditEntry) {
       const { label, format = String } = fields[field] ?? { label: field }
       // Ödeme borcu azalttığı için eksi saklanır. "Ödeme alındı" yazarken eksi kafa karıştırır.
       const isPayment =
-        entity === 'account_transaction' &&
+        ['account_transaction', 'supplier_transaction'].includes(entity) &&
         field === 'amount' &&
         changes.some((c) => c.field === 'type' && c.new === 'payment')
       const show = (value: AuditValue) =>
@@ -204,9 +207,21 @@ export function describe({ entity, action, changes }: AuditEntry): string {
       return 'Tedarikçi bilgisi değişti'
     }
     case 'stock_movement':
-      return find('reason')?.new === 'purchase'
-        ? 'Stok girişi yapıldı'
-        : 'Stok düzeltildi'
+      switch (find('reason')?.new) {
+        case 'purchase':
+          return 'Stok girişi yapıldı'
+        case 'purchase_cancellation':
+          return 'Stok girişi iptal edildi'
+        default:
+          return 'Stok düzeltildi'
+      }
+    case 'supplier_transaction': {
+      const type = find('type')?.new
+      if (type === 'payment') return 'Tedarikçiye ödeme yapıldı'
+      return type === 'cancellation'
+        ? 'Tedarikçi ödemesi iptal edildi'
+        : 'Tedarikçi hesabı düzeltildi'
+    }
     case 'account_transaction': {
       const type = find('type')?.new
       if (type === 'payment') return 'Ödeme alındı'

@@ -41,7 +41,10 @@ public static class AuditLog
             [nameof(Supplier.Name), nameof(Supplier.ContactName), nameof(Supplier.Phone), nameof(Supplier.Note), nameof(Supplier.IsActive)], []),
         [typeof(StockMovement)] = new(e => ((StockMovement)e).PartId,
             [nameof(StockMovement.Reason), nameof(StockMovement.QuantityChange), nameof(StockMovement.UnitCost), nameof(StockMovement.SupplierId), nameof(StockMovement.Note)],
-            [nameof(StockMovement.PartId), nameof(StockMovement.WorkOrderItemId), nameof(StockMovement.UserId), nameof(StockMovement.IdempotencyKey)]),
+            [nameof(StockMovement.PartId), nameof(StockMovement.WorkOrderItemId), nameof(StockMovement.CancelsMovementId), nameof(StockMovement.UserId), nameof(StockMovement.IdempotencyKey)]),
+        [typeof(SupplierTransaction)] = new(e => ((SupplierTransaction)e).SupplierId,
+            [nameof(SupplierTransaction.Type), nameof(SupplierTransaction.Amount), nameof(SupplierTransaction.PaymentMethod), nameof(SupplierTransaction.Note)],
+            [nameof(SupplierTransaction.SupplierId), nameof(SupplierTransaction.StockMovementId), nameof(SupplierTransaction.UserId), nameof(SupplierTransaction.CancelsTransactionId), nameof(SupplierTransaction.IdempotencyKey)]),
         [typeof(AccountTransaction)] = new(e => ((AccountTransaction)e).CustomerId,
             [nameof(AccountTransaction.Type), nameof(AccountTransaction.Amount), nameof(AccountTransaction.PaymentMethod), nameof(AccountTransaction.Note)],
             [nameof(AccountTransaction.CustomerId), nameof(AccountTransaction.WorkOrderId), nameof(AccountTransaction.UserId), nameof(AccountTransaction.CancelsTransactionId), nameof(AccountTransaction.IdempotencyKey)]),
@@ -90,10 +93,15 @@ public static class AuditLog
         return entries;
     }
 
-    /// <summary>Başka bir satırın sonucu olan kayıtlar: teslimin borcu ve iş emri parçasının stok hareketi.</summary>
+    /// <summary>
+    /// Başka bir satırın sonucu olan kayıtlar: teslimin borcu, iş emri parçasının stok hareketi,
+    /// stok girişinin tedarikçiye yazdığı borç ve alım iptaliyle geri alınanlar.
+    /// </summary>
     private static bool IsRepeated(ShopEntity entity) => entity
         is AccountTransaction { Type: AccountTransactionType.Charge }
-        or StockMovement { WorkOrderItemId: not null };
+        or StockMovement { WorkOrderItemId: not null }
+        or SupplierTransaction { Type: SupplierTransactionType.Purchase }
+        or SupplierTransaction { Type: SupplierTransactionType.Cancellation, StockMovementId: not null };
 
     private static List<AuditChange> Changes(EntityEntry entry, AuditAction action, Rule rule)
     {

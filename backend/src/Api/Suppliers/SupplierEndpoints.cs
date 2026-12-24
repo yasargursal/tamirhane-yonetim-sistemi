@@ -20,7 +20,7 @@ public record SupplierResponse(Guid Id, string Name, string? ContactName, string
 /// <param name="Total">Alış fiyatı yazılmadıysa boştur, sıfır değildir.</param>
 public record SupplierPurchaseResponse(
     Guid Id, Guid PartId, string PartName, string Unit, decimal Quantity, decimal? UnitCost, decimal? Total,
-    string UserName, string? Note, DateTimeOffset CreatedAt);
+    string UserName, string? Note, DateTimeOffset CreatedAt, bool IsCancelled);
 
 public static class SupplierEndpoints
 {
@@ -66,12 +66,17 @@ public static class SupplierEndpoints
         return await SaveAsync(supplier, request, db) ?? Results.Ok(ToResponse(supplier));
     }
 
-    private static async Task<IResult> SetActiveAsync(Guid id, SupplierActiveRequest request, AppDbContext db)
+    private static async Task<IResult> SetActiveAsync(Guid id, SupplierActiveRequest request, AppDbContext db, CurrentUser currentUser)
     {
-        var supplier = await db.Suppliers.SingleOrDefaultAsync(s => s.Id == id);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var supplier = await SupplierAccountEndpoints.LockAsync(id, currentUser.ShopId!.Value, db);
         if (supplier is null) return SupplierNotFound();
+        // Kaldırılan firma listeden çıkar, açık kalan borç unutulurdu.
+        if (request.IsActive == false && await SupplierAccountEndpoints.BalanceAsync(id, db) != 0)
+            return Problems.Conflict("Bu tedarikçinin hesabı kapalı değil. Kaldırmadan önce borcu öde veya hesabı düzelt.");
         supplier.IsActive = request.IsActive!.Value;
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return Results.Ok(ToResponse(supplier));
     }
 
@@ -93,7 +98,8 @@ public static class SupplierEndpoints
             select new SupplierPurchaseResponse(
                 m.Id, p.Id, p.Name, p.Unit, m.QuantityChange, m.UnitCost,
                 m.UnitCost == null ? null : Math.Round(m.QuantityChange * m.UnitCost.Value, 2),
-                u.FullName, m.Note, m.CreatedAt))
+                u.FullName, m.Note, m.CreatedAt,
+                db.StockMovements.Any(c => c.CancelsMovementId == m.Id)))
             .Take(Math.Clamp(limit ?? MaxResults, 1, MaxResults))
             .ToListAsync());
     }

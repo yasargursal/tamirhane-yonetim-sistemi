@@ -221,6 +221,8 @@ function describeMovement({
       return `İş emri ${workOrderNumber} için kullanıldı`
     case 'return':
       return `İş emri ${workOrderNumber} üzerinden iade`
+    case 'purchase_cancellation':
+      return 'Stok girişi iptali'
     case 'correction':
       return 'Düzeltme'
   }

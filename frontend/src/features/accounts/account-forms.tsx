@@ -2,21 +2,19 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, newIdempotencyKey } from '@/lib/api'
 import { formatMoney, parseNumber } from '@/lib/format'
-import {
-  type Account,
-  type AccountTransaction,
-  type PaymentMethod,
-} from '@/lib/types'
+import { type PaymentMethod } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
 import { ChoiceField, FormActions, TextField } from '@/components/field'
 import { NumberField } from '@/components/number-field'
+import { type AccountTarget } from './account-target'
 import { paymentMethods } from './payment-methods'
 
-type Props = { account: Account; onClose: () => void }
+/** Müşteri ve tedarikçi hesabı aynı formları kullanır, farkı target taşır. */
+type Props = { target: AccountTarget; balance: number; onClose: () => void }
 const formClass = 'space-y-5 rounded-xl border bg-card shadow-xs p-4 sm:p-5'
 
 function useAddTransaction(
-  customerId: string,
+  { url, queryKey }: AccountTarget,
   path: 'payments' | 'corrections' | `payments/${string}/cancellation`,
   onDone: () => void
 ) {
@@ -25,30 +23,30 @@ function useAddTransaction(
   const [idempotencyKey] = useState(newIdempotencyKey)
   return useMutation({
     mutationFn: (body: unknown) =>
-      api<Account>(`/customers/${customerId}/${path}`, {
+      api<unknown>(`${url}/${path}`, {
         method: 'POST',
         body,
         idempotencyKey,
       }),
     onSuccess: (account) => {
-      queryClient.setQueryData(['accounts', 'detail', customerId], account)
+      queryClient.setQueryData(queryKey, account)
       onDone()
     },
     // Hatada da yenilenir: borç bu sırada başka biri tarafından ödenmiş olabilir.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [queryKey[0]] }),
   })
 }
 
-export function PaymentForm({ account, onClose }: Props) {
+export function PaymentForm({ target, balance, onClose }: Props) {
   const [paid, setPaid] = useState<'all' | 'some'>('all')
   const [amountText, setAmountText] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [note, setNote] = useState('')
   const [showErrors, setShowErrors] = useState(false)
-  const save = useAddTransaction(account.customerId, 'payments', onClose)
+  const save = useAddTransaction(target, 'payments', onClose)
 
-  const amount = paid === 'all' ? account.balance : parseNumber(amountText, 2)
-  const valid = amount !== null && amount > 0 && amount <= account.balance
+  const amount = paid === 'all' ? balance : parseNumber(amountText, 2)
+  const valid = amount !== null && amount > 0 && amount <= balance
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -59,7 +57,7 @@ export function PaymentForm({ account, onClose }: Props) {
 
   return (
     <form onSubmit={submit} noValidate className={formClass}>
-      <h2 className='text-lg font-semibold'>Ödeme al</h2>
+      <h2 className='text-lg font-semibold'>{target.payLabel}</h2>
       <ChoiceField
         label='Ne kadarı ödendi?'
         choices={[
@@ -71,7 +69,7 @@ export function PaymentForm({ account, onClose }: Props) {
       />
       {paid === 'some' && (
         <NumberField
-          label='Alınan tutar'
+          label={target.amountLabel}
           suffix='TL'
           value={amountText}
           onChange={setAmountText}
@@ -79,7 +77,7 @@ export function PaymentForm({ account, onClose }: Props) {
           error={
             showErrors &&
             !valid &&
-            `0 ile ${formatMoney(account.balance)} arasında bir tutar yaz.`
+            `0 ile ${formatMoney(balance)} arasında bir tutar yaz.`
           }
         />
       )}
@@ -97,7 +95,11 @@ export function PaymentForm({ account, onClose }: Props) {
       />
       {save.error && <ErrorMessage>{save.error.message}</ErrorMessage>}
       <FormActions
-        submitLabel={valid ? `${formatMoney(amount)} ödeme al` : 'Ödeme al'}
+        submitLabel={
+          valid
+            ? `${formatMoney(amount)} ${target.payLabel.toLocaleLowerCase('tr')}`
+            : target.payLabel
+        }
         pending={save.isPending}
         onCancel={onClose}
       />
@@ -107,14 +109,14 @@ export function PaymentForm({ account, onClose }: Props) {
 
 /** Yanlış girilen ödeme için. Ödeme silinmez, borç geri gelir ve özet toplamından çıkar. */
 export function CancelPaymentForm({
-  account,
+  target,
   payment,
   onClose,
-}: Props & { payment: AccountTransaction }) {
+}: Omit<Props, 'balance'> & { payment: { id: string; amount: number } }) {
   const [note, setNote] = useState('')
   const [showErrors, setShowErrors] = useState(false)
   const save = useAddTransaction(
-    account.customerId,
+    target,
     `payments/${payment.id}/cancellation`,
     onClose
   )
@@ -128,12 +130,12 @@ export function CancelPaymentForm({
   return (
     <form onSubmit={submit} noValidate className='space-y-4 pt-3'>
       <p>
-        {formatMoney(-payment.amount)} müşterinin borcuna geri eklenecek ve
-        alınan ödemelerden çıkacak. Bu işlem geri alınamaz.
+        {formatMoney(-payment.amount)} {target.cancelText} Bu işlem geri
+        alınamaz.
       </p>
       <TextField
         label='İptal nedeni'
-        placeholder='Örnek: yanlış müşteriye yazıldı'
+        placeholder={target.cancelExample}
         value={note}
         onChange={(e) => setNote(e.target.value)}
         maxLength={500}
@@ -151,12 +153,12 @@ export function CancelPaymentForm({
 }
 
 /** Defterden aktarılan eski borç veya indirim gibi durumlar için. */
-export function CorrectionForm({ account, onClose }: Props) {
+export function CorrectionForm({ target, onClose }: Omit<Props, 'balance'>) {
   const [direction, setDirection] = useState<'up' | 'down'>('up')
   const [amountText, setAmountText] = useState('')
   const [note, setNote] = useState('')
   const [showErrors, setShowErrors] = useState(false)
-  const save = useAddTransaction(account.customerId, 'corrections', onClose)
+  const save = useAddTransaction(target, 'corrections', onClose)
   const amount = parseNumber(amountText, 2)
   const valid = amount !== null && amount > 0 && amount <= 9_999_999
 

@@ -24,6 +24,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
     public DbSet<WorkOrderStatusChange> WorkOrderStatusChanges => Set<WorkOrderStatusChange>();
     public DbSet<Part> Parts => Set<Part>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<SupplierTransaction> SupplierTransactions => Set<SupplierTransaction>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<AccountTransaction> AccountTransactions => Set<AccountTransaction>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -42,6 +43,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
         builder.Properties<WorkOrderItemType>().HaveConversion<SnakeCaseEnumConverter<WorkOrderItemType>>();
         builder.Properties<StockMovementReason>().HaveConversion<SnakeCaseEnumConverter<StockMovementReason>>();
         builder.Properties<AccountTransactionType>().HaveConversion<SnakeCaseEnumConverter<AccountTransactionType>>();
+        builder.Properties<SupplierTransactionType>().HaveConversion<SnakeCaseEnumConverter<SupplierTransactionType>>();
         builder.Properties<AuditAction>().HaveConversion<SnakeCaseEnumConverter<AuditAction>>();
         builder.Properties<PaymentMethod>().HaveConversion<SnakeCaseEnumConverter<PaymentMethod>>();
     }
@@ -171,6 +173,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
         {
             ConfigureShopEntity(e);
             BelongsTo<StockMovement, Supplier>(e, x => new { x.ShopId, x.SupplierId });
+            BelongsTo<StockMovement, StockMovement>(e, x => new { x.ShopId, x.CancelsMovementId });
+            // Bir alım en fazla bir kez iptal edilebilir.
+            e.HasIndex(x => new { x.ShopId, x.CancelsMovementId }).IsUnique();
             BelongsTo<StockMovement, Part>(e, x => new { x.ShopId, x.PartId });
             BelongsTo<StockMovement, WorkOrderItem>(e, x => new { x.ShopId, x.WorkOrderItemId });
             BelongsTo<StockMovement, User>(e, x => new { x.ShopId, x.UserId });
@@ -181,7 +186,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
                 t.HasCheckConstraint("ck_stock_movements_quantity_change", "quantity_change <> 0");
                 t.HasCheckConstraint("ck_stock_movements_unit_cost", "unit_cost >= 0");
                 t.HasCheckConstraint("ck_stock_movements_supplier", "supplier_id is null or reason = 'purchase'");
+                t.HasCheckConstraint("ck_stock_movements_cancels", "(reason = 'purchase_cancellation') = (cancels_movement_id is not null)");
                 t.HasCheckConstraint("ck_stock_movements_reason", EnumCheck<StockMovementReason>("reason"));
+            });
+        });
+
+        model.Entity<SupplierTransaction>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<SupplierTransaction, Supplier>(e, x => new { x.ShopId, x.SupplierId });
+            BelongsTo<SupplierTransaction, StockMovement>(e, x => new { x.ShopId, x.StockMovementId });
+            BelongsTo<SupplierTransaction, User>(e, x => new { x.ShopId, x.UserId });
+            BelongsTo<SupplierTransaction, SupplierTransaction>(e, x => new { x.ShopId, x.CancelsTransactionId });
+            e.HasIndex(x => new { x.ShopId, x.CancelsTransactionId }).IsUnique();
+            // Bir stok girişi en fazla bir kez borç yazabilir.
+            e.HasIndex(x => x.StockMovementId).IsUnique().HasFilter("type = 'purchase'");
+            e.HasIndex(x => new { x.ShopId, x.IdempotencyKey }).IsUnique();
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_supplier_transactions_type_amount",
+                    "(type = 'purchase' and amount > 0 and stock_movement_id is not null) or (type = 'payment' and amount < 0) or (type in ('correction', 'cancellation') and amount <> 0)");
+                t.HasCheckConstraint("ck_supplier_transactions_cancels", "(type = 'cancellation') = (cancels_transaction_id is not null)");
+                t.HasCheckConstraint("ck_supplier_transactions_payment_method", EnumCheck<PaymentMethod>("payment_method"));
             });
         });
 
