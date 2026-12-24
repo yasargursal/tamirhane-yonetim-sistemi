@@ -59,6 +59,7 @@ public static class AuditEndpoints
         foreach (var x in await db.Users.Where(u => ids.Contains(u.Id)).Select(u => new { u.Id, u.FullName }).ToListAsync()) names[x.Id] = x.FullName;
         foreach (var x in await db.Vehicles.Where(v => ids.Contains(v.Id)).Select(v => new { v.Id, v.Plate }).ToListAsync()) names[x.Id] = x.Plate;
         foreach (var x in await db.Parts.Where(p => ids.Contains(p.Id)).Select(p => new { p.Id, p.Name }).ToListAsync()) names[x.Id] = x.Name;
+        foreach (var x in await db.Suppliers.Where(s => ids.Contains(s.Id)).Select(s => new { s.Id, s.Name }).ToListAsync()) names[x.Id] = x.Name;
         foreach (var x in await db.WorkOrders.Where(w => ids.Contains(w.Id)).Select(w => new { w.Id, w.Number }).ToListAsync()) names[x.Id] = x.Number.ToString();
 
         return entries.Select(a => new AuditEntryResponse(
@@ -71,5 +72,5 @@ public static class AuditEndpoints
     }
 
     /// <summary>Değeri başka bir kaydın id'si olan alanlar. Ekrana id değil ad gider.</summary>
-    private static bool IsReference(AuditChangeResponse change) => change.Field is "customerId" or "assignedUserId";
+    private static bool IsReference(AuditChangeResponse change) => change.Field is "customerId" or "assignedUserId" or "supplierId";
 }

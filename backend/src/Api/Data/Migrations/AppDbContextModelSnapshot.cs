@@ -426,6 +426,10 @@ namespace Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("shop_id");
 
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
                     b.Property<decimal?>("UnitCost")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
@@ -452,6 +456,9 @@ namespace Api.Data.Migrations
                     b.HasIndex("ShopId", "PartId")
                         .HasDatabaseName("ix_stock_movements_shop_id_part_id");
 
+                    b.HasIndex("ShopId", "SupplierId")
+                        .HasDatabaseName("ix_stock_movements_shop_id_supplier_id");
+
                     b.HasIndex("ShopId", "UserId")
                         .HasDatabaseName("ix_stock_movements_shop_id_user_id");
 
@@ -464,8 +471,60 @@ namespace Api.Data.Migrations
 
                             t.HasCheckConstraint("ck_stock_movements_reason", "reason in ('purchase', 'work_order', 'return', 'correction')");
 
+                            t.HasCheckConstraint("ck_stock_movements_supplier", "supplier_id is null or reason = 'purchase'");
+
                             t.HasCheckConstraint("ck_stock_movements_unit_cost", "unit_cost >= 0");
                         });
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.Supplier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContactName")
+                        .HasColumnType("text")
+                        .HasColumnName("contact_name");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text")
+                        .HasColumnName("phone");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_suppliers");
+
+                    b.HasAlternateKey("ShopId", "Id")
+                        .HasName("ak_suppliers_shop_id_id");
+
+                    b.HasIndex("ShopId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_suppliers_shop_id_name");
+
+                    b.ToTable("suppliers", (string)null);
                 });
 
             modelBuilder.Entity("Api.Data.Entities.User", b =>
@@ -962,6 +1021,13 @@ namespace Api.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_stock_movements_parts_shop_id_part_id");
 
+                    b.HasOne("Api.Data.Entities.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "SupplierId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_movements_suppliers_shop_id_supplier_id");
+
                     b.HasOne("Api.Data.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("ShopId", "UserId")
@@ -976,6 +1042,16 @@ namespace Api.Data.Migrations
                         .HasPrincipalKey("ShopId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_stock_movements_work_order_items_shop_id_work_order_item_id");
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.Supplier", b =>
+                {
+                    b.HasOne("Api.Data.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_suppliers_shops_shop_id");
                 });
 
             modelBuilder.Entity("Api.Data.Entities.User", b =>

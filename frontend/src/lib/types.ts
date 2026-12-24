@@ -144,6 +144,30 @@ export type StockMovement = {
   quantityChange: number
   reason: 'purchase' | 'work_order' | 'return' | 'correction'
   workOrderNumber: number | null
+  supplierName: string | null
+  userName: string
+  note: string | null
+  createdAt: string
+}
+
+export type Supplier = {
+  id: string
+  name: string
+  contactName: string | null
+  phone: string | null
+  note: string | null
+  isActive: boolean
+}
+
+export type SupplierPurchase = {
+  id: string
+  partId: string
+  partName: string
+  unit: string
+  quantity: number
+  /** Alış fiyatı yazılmadıysa ikisi de boştur. */
+  unitCost: number | null
+  total: number | null
   userName: string
   note: string | null
   createdAt: string

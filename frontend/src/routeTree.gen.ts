@@ -23,6 +23,8 @@ import { Route as AuthenticatedCustomersIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedCustomersIdRouteImport } from './routes/_authenticated/customers.$id'
 import { Route as AuthenticatedPartsIndexRouteImport } from './routes/_authenticated/parts.index'
 import { Route as AuthenticatedPartsIdRouteImport } from './routes/_authenticated/parts.$id'
+import { Route as AuthenticatedSuppliersIndexRouteImport } from './routes/_authenticated/suppliers.index'
+import { Route as AuthenticatedSuppliersIdRouteImport } from './routes/_authenticated/suppliers.$id'
 import { Route as AuthenticatedVehiclesPlateRouteImport } from './routes/_authenticated/vehicles.$plate'
 import { Route as AuthenticatedWorkOrdersIndexRouteImport } from './routes/_authenticated/work-orders.index'
 import { Route as AuthenticatedWorkOrdersIdRouteImport } from './routes/_authenticated/work-orders.$id'
@@ -102,6 +104,18 @@ const AuthenticatedPartsIdRoute = AuthenticatedPartsIdRouteImport.update({
   path: '/parts/$id',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedSuppliersIndexRoute =
+  AuthenticatedSuppliersIndexRouteImport.update({
+    id: '/suppliers/',
+    path: '/suppliers/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSuppliersIdRoute =
+  AuthenticatedSuppliersIdRouteImport.update({
+    id: '/suppliers/$id',
+    path: '/suppliers/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedVehiclesPlateRoute =
   AuthenticatedVehiclesPlateRouteImport.update({
     id: '/vehicles/$plate',
@@ -138,11 +152,13 @@ export interface FileRoutesByFullPath {
   '/accounts/$customerId': typeof AuthenticatedAccountsCustomerIdRoute
   '/customers/$id': typeof AuthenticatedCustomersIdRoute
   '/parts/$id': typeof AuthenticatedPartsIdRoute
+  '/suppliers/$id': typeof AuthenticatedSuppliersIdRoute
   '/vehicles/$plate': typeof AuthenticatedVehiclesPlateRoute
   '/work-orders/$id': typeof AuthenticatedWorkOrdersIdRoute
   '/accounts/': typeof AuthenticatedAccountsIndexRoute
   '/customers/': typeof AuthenticatedCustomersIndexRoute
   '/parts/': typeof AuthenticatedPartsIndexRoute
+  '/suppliers/': typeof AuthenticatedSuppliersIndexRoute
   '/work-orders/': typeof AuthenticatedWorkOrdersIndexRoute
   '/work-orders/$id/print': typeof AuthenticatedWorkOrdersIdPrintRoute
 }
@@ -157,11 +173,13 @@ export interface FileRoutesByTo {
   '/accounts/$customerId': typeof AuthenticatedAccountsCustomerIdRoute
   '/customers/$id': typeof AuthenticatedCustomersIdRoute
   '/parts/$id': typeof AuthenticatedPartsIdRoute
+  '/suppliers/$id': typeof AuthenticatedSuppliersIdRoute
   '/vehicles/$plate': typeof AuthenticatedVehiclesPlateRoute
   '/work-orders/$id': typeof AuthenticatedWorkOrdersIdRoute
   '/accounts': typeof AuthenticatedAccountsIndexRoute
   '/customers': typeof AuthenticatedCustomersIndexRoute
   '/parts': typeof AuthenticatedPartsIndexRoute
+  '/suppliers': typeof AuthenticatedSuppliersIndexRoute
   '/work-orders': typeof AuthenticatedWorkOrdersIndexRoute
   '/work-orders/$id/print': typeof AuthenticatedWorkOrdersIdPrintRoute
 }
@@ -178,11 +196,13 @@ export interface FileRoutesById {
   '/_authenticated/accounts/$customerId': typeof AuthenticatedAccountsCustomerIdRoute
   '/_authenticated/customers/$id': typeof AuthenticatedCustomersIdRoute
   '/_authenticated/parts/$id': typeof AuthenticatedPartsIdRoute
+  '/_authenticated/suppliers/$id': typeof AuthenticatedSuppliersIdRoute
   '/_authenticated/vehicles/$plate': typeof AuthenticatedVehiclesPlateRoute
   '/_authenticated/work-orders/$id': typeof AuthenticatedWorkOrdersIdRoute
   '/_authenticated/accounts/': typeof AuthenticatedAccountsIndexRoute
   '/_authenticated/customers/': typeof AuthenticatedCustomersIndexRoute
   '/_authenticated/parts/': typeof AuthenticatedPartsIndexRoute
+  '/_authenticated/suppliers/': typeof AuthenticatedSuppliersIndexRoute
   '/_authenticated/work-orders/': typeof AuthenticatedWorkOrdersIndexRoute
   '/_authenticated/work-orders/$id_/print': typeof AuthenticatedWorkOrdersIdPrintRoute
 }
@@ -199,11 +219,13 @@ export interface FileRouteTypes {
     | '/accounts/$customerId'
     | '/customers/$id'
     | '/parts/$id'
+    | '/suppliers/$id'
     | '/vehicles/$plate'
     | '/work-orders/$id'
     | '/accounts/'
     | '/customers/'
     | '/parts/'
+    | '/suppliers/'
     | '/work-orders/'
     | '/work-orders/$id/print'
   fileRoutesByTo: FileRoutesByTo
@@ -218,11 +240,13 @@ export interface FileRouteTypes {
     | '/accounts/$customerId'
     | '/customers/$id'
     | '/parts/$id'
+    | '/suppliers/$id'
     | '/vehicles/$plate'
     | '/work-orders/$id'
     | '/accounts'
     | '/customers'
     | '/parts'
+    | '/suppliers'
     | '/work-orders'
     | '/work-orders/$id/print'
   id:
@@ -238,11 +262,13 @@ export interface FileRouteTypes {
     | '/_authenticated/accounts/$customerId'
     | '/_authenticated/customers/$id'
     | '/_authenticated/parts/$id'
+    | '/_authenticated/suppliers/$id'
     | '/_authenticated/vehicles/$plate'
     | '/_authenticated/work-orders/$id'
     | '/_authenticated/accounts/'
     | '/_authenticated/customers/'
     | '/_authenticated/parts/'
+    | '/_authenticated/suppliers/'
     | '/_authenticated/work-orders/'
     | '/_authenticated/work-orders/$id_/print'
   fileRoutesById: FileRoutesById
@@ -352,6 +378,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPartsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/suppliers/': {
+      id: '/_authenticated/suppliers/'
+      path: '/suppliers'
+      fullPath: '/suppliers/'
+      preLoaderRoute: typeof AuthenticatedSuppliersIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/suppliers/$id': {
+      id: '/_authenticated/suppliers/$id'
+      path: '/suppliers/$id'
+      fullPath: '/suppliers/$id'
+      preLoaderRoute: typeof AuthenticatedSuppliersIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/vehicles/$plate': {
       id: '/_authenticated/vehicles/$plate'
       path: '/vehicles/$plate'
@@ -393,11 +433,13 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAccountsCustomerIdRoute: typeof AuthenticatedAccountsCustomerIdRoute
   AuthenticatedCustomersIdRoute: typeof AuthenticatedCustomersIdRoute
   AuthenticatedPartsIdRoute: typeof AuthenticatedPartsIdRoute
+  AuthenticatedSuppliersIdRoute: typeof AuthenticatedSuppliersIdRoute
   AuthenticatedVehiclesPlateRoute: typeof AuthenticatedVehiclesPlateRoute
   AuthenticatedWorkOrdersIdRoute: typeof AuthenticatedWorkOrdersIdRoute
   AuthenticatedAccountsIndexRoute: typeof AuthenticatedAccountsIndexRoute
   AuthenticatedCustomersIndexRoute: typeof AuthenticatedCustomersIndexRoute
   AuthenticatedPartsIndexRoute: typeof AuthenticatedPartsIndexRoute
+  AuthenticatedSuppliersIndexRoute: typeof AuthenticatedSuppliersIndexRoute
   AuthenticatedWorkOrdersIndexRoute: typeof AuthenticatedWorkOrdersIndexRoute
   AuthenticatedWorkOrdersIdPrintRoute: typeof AuthenticatedWorkOrdersIdPrintRoute
 }
@@ -412,11 +454,13 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountsCustomerIdRoute: AuthenticatedAccountsCustomerIdRoute,
   AuthenticatedCustomersIdRoute: AuthenticatedCustomersIdRoute,
   AuthenticatedPartsIdRoute: AuthenticatedPartsIdRoute,
+  AuthenticatedSuppliersIdRoute: AuthenticatedSuppliersIdRoute,
   AuthenticatedVehiclesPlateRoute: AuthenticatedVehiclesPlateRoute,
   AuthenticatedWorkOrdersIdRoute: AuthenticatedWorkOrdersIdRoute,
   AuthenticatedAccountsIndexRoute: AuthenticatedAccountsIndexRoute,
   AuthenticatedCustomersIndexRoute: AuthenticatedCustomersIndexRoute,
   AuthenticatedPartsIndexRoute: AuthenticatedPartsIndexRoute,
+  AuthenticatedSuppliersIndexRoute: AuthenticatedSuppliersIndexRoute,
   AuthenticatedWorkOrdersIndexRoute: AuthenticatedWorkOrdersIndexRoute,
   AuthenticatedWorkOrdersIdPrintRoute: AuthenticatedWorkOrdersIdPrintRoute,
 }

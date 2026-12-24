@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { meQuery, partsQuery } from '@/lib/queries'
 import { type Part } from '@/lib/types'
@@ -61,6 +61,15 @@ function PartsPage() {
           }
           onCancel={() => setAdding(false)}
         />
+      )}
+      {me.role !== 'mechanic' && (
+        <Link
+          to='/suppliers'
+          className='-my-2 inline-flex h-11 items-center gap-1 font-medium text-primary'
+        >
+          Tedarikçiler
+          <ChevronRight className='size-4' />
+        </Link>
       )}
       <TextField
         label='Parça ara'

@@ -19,6 +19,7 @@ export const topics = {
     entities: ['customer', 'vehicle'],
   },
   stock: { label: 'Stok ve fiyat', entities: ['part', 'stock_movement'] },
+  suppliers: { label: 'Tedarikçiler', entities: ['supplier'] },
   accounts: { label: 'Ödeme ve borç', entities: ['account_transaction'] },
   users: { label: 'Kullanıcılar', entities: ['user'] },
 } as const
@@ -84,7 +85,9 @@ const fields: Record<
   description: { label: 'Açıklama' },
   quantity: { label: 'Miktar', format: amount },
   unitPrice: { label: 'Birim fiyat', format: money },
-  name: { label: 'Parça adı' },
+  name: { label: 'Ad' },
+  contactName: { label: 'Yetkili' },
+  supplierId: { label: 'Tedarikçi' },
   code: { label: 'Kod' },
   unit: { label: 'Birim' },
   salePrice: { label: 'Satış fiyatı', format: money },
@@ -192,6 +195,13 @@ export function describe({ entity, action, changes }: AuditEntry): string {
       return find('salePrice') || find('purchasePrice')
         ? 'Parçanın fiyatı değişti'
         : 'Parça bilgisi değişti'
+    }
+    case 'supplier': {
+      if (created) return 'Tedarikçi eklendi'
+      const active = find('isActive')
+      if (active)
+        return active.new ? 'Tedarikçi geri getirildi' : 'Tedarikçi kaldırıldı'
+      return 'Tedarikçi bilgisi değişti'
     }
     case 'stock_movement':
       return find('reason')?.new === 'purchase'

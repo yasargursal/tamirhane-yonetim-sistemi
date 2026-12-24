@@ -92,6 +92,12 @@ function SubjectLink({ entry }: { entry: AuditEntry }) {
           İş emri {subject}
         </Link>
       )
+    case 'supplier':
+      return (
+        <Link to='/suppliers/$id' params={{ id }} className={linkClass}>
+          {subject}
+        </Link>
+      )
     case 'part':
     case 'stock_movement':
       return (

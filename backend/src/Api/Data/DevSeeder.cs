@@ -58,10 +58,12 @@ public static class DevSeeder
         var filter = new Part { ShopId = shop.Id, Name = "Yağ filtresi", Code = "FLT-001", Unit = "adet", QuantityOnHand = 4, MinQuantity = 2, SalePrice = 350, PurchasePrice = 220 };
         var brakePad = new Part { ShopId = shop.Id, Name = "Ön fren balatası", Code = "BLT-001", Unit = "takım", QuantityOnHand = 1, MinQuantity = 2, SalePrice = 1500, PurchasePrice = 1050 };
         db.AddRange(oil, filter, brakePad);
+        var supplier = new Supplier { ShopId = shop.Id, Name = "Uydurma Yedek Parça", ContactName = "Deniz Örnek", Phone = "0500 000 00 05" };
+        db.Add(supplier);
         db.AddRange(
-            Purchase(oil, owner, 20),
-            Purchase(filter, owner, 5),
-            Purchase(brakePad, owner, 1));
+            Purchase(oil, owner, 20, supplier),
+            Purchase(filter, owner, 5, supplier),
+            Purchase(brakePad, owner, 1, supplier));
 
         // Teslim edilmiş iş: 4,5 x 400 + 350 + 750 = 2900 TL, 2000 TL'si ödendi, 900 TL veresiye.
         var delivered = new WorkOrder
@@ -113,10 +115,11 @@ public static class DevSeeder
         return user;
     }
 
-    private static StockMovement Purchase(Part part, User user, decimal quantity) => new()
+    private static StockMovement Purchase(Part part, User user, decimal quantity, Supplier supplier) => new()
     {
         ShopId = part.ShopId, PartId = part.Id, UserId = user.Id,
         QuantityChange = quantity, Reason = StockMovementReason.Purchase, UnitCost = part.PurchasePrice,
+        SupplierId = supplier.Id,
     };
 
     private static WorkOrderItem PartItem(WorkOrder order, Part part, decimal quantity) => new()

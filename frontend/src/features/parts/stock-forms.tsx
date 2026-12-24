@@ -1,8 +1,15 @@
 import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { formatNumber, parseNumber } from '@/lib/format'
+import { suppliersQuery } from '@/lib/queries'
 import { type Part } from '@/lib/types'
 import { ErrorMessage } from '@/components/error-message'
-import { ChoiceField, FormActions, TextField } from '@/components/field'
+import {
+  ChoiceField,
+  FormActions,
+  SelectField,
+  TextField,
+} from '@/components/field'
 import { NumberField } from '@/components/number-field'
 import { parseCost } from './parse-cost'
 import { CostField } from './part-cost'
@@ -16,6 +23,9 @@ const isValid = (amount: number | null) =>
 /** Satın alınan parçayı stoğa ekler. */
 export function PurchaseForm({ part, onClose }: Props) {
   const [quantity, setQuantity] = useState('')
+  const [supplierId, setSupplierId] = useState('')
+  const { data: suppliers = [], error: suppliersError } =
+    useQuery(suppliersQuery())
   const [costText, setCostText] = useState('')
   const [note, setNote] = useState('')
   const [showErrors, setShowErrors] = useState(false)
@@ -30,7 +40,12 @@ export function PurchaseForm({ part, onClose }: Props) {
     save.mutate({
       path: '/purchases',
       method: 'POST',
-      body: { quantity: amount, unitCost, note: note.trim() || null },
+      body: {
+        quantity: amount,
+        unitCost,
+        supplierId: supplierId || null,
+        note: note.trim() || null,
+      },
     })
   }
 
@@ -46,6 +61,25 @@ export function PurchaseForm({ part, onClose }: Props) {
           showErrors && !isValid(amount) && 'Miktarı rakamla yaz, örnek: 10'
         }
       />
+      <div className='space-y-2'>
+        <SelectField
+          label='Tedarikçi (isteğe bağlı)'
+          value={supplierId}
+          onChange={(e) => setSupplierId(e.target.value)}
+        >
+          <option value=''>Seçilmedi</option>
+          {suppliers.map((supplier) => (
+            <option key={supplier.id} value={supplier.id}>
+              {supplier.name}
+            </option>
+          ))}
+        </SelectField>
+        {suppliersError && (
+          <ErrorMessage>
+            Tedarikçiler yüklenemedi. {suppliersError.message}
+          </ErrorMessage>
+        )}
+      </div>
       <CostField
         label={`Alış fiyatı (1 ${part.unit}, isteğe bağlı)`}
         value={costText}

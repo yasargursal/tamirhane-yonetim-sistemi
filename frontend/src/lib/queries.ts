@@ -20,6 +20,8 @@ import {
   type ServiceReminder,
   type StatusChange,
   type StockMovement,
+  type Supplier,
+  type SupplierPurchase,
   type User,
   type VehicleHistory,
   type WorkOrder,
@@ -200,6 +202,35 @@ export const stockMovementsQuery = (partId: string) =>
     queryKey: ['parts', 'movements', partId],
     queryFn: () =>
       api<StockMovement[]>(`/parts/${encodeURIComponent(partId)}/movements`),
+  })
+
+export const suppliersQuery = (includeInactive = false) =>
+  queryOptions({
+    queryKey: ['suppliers', 'list', includeInactive],
+    queryFn: () =>
+      api<Supplier[]>(`/suppliers?includeInactive=${includeInactive}`),
+    placeholderData: keepPreviousData,
+  })
+
+export const supplierQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['suppliers', 'detail', id],
+    queryFn: () => api<Supplier>(`/suppliers/${encodeURIComponent(id)}`),
+  })
+
+export const supplierPurchasesQuery = (id: string) =>
+  infiniteQueryOptions({
+    queryKey: ['suppliers', 'purchases', id],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
+      if (pageParam) params.set('before', pageParam)
+      return api<SupplierPurchase[]>(
+        `/suppliers/${encodeURIComponent(id)}/purchases?${params}`
+      )
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) =>
+      page.length === PAGE_SIZE ? page[page.length - 1].id : null,
   })
 
 export const debtorsQuery = queryOptions({

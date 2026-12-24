@@ -29,7 +29,8 @@ public record UpdatePartRequest(
 public record PurchaseRequest(
     [Range(0.001, 99_999), DecimalPlaces(3)] decimal Quantity,
     [Range(0, 9_999_999), DecimalPlaces(2)] decimal? UnitCost,
-    [MaxLength(500)] string? Note);
+    [MaxLength(500)] string? Note,
+    Guid? SupplierId);
 
 public record PartCost([Range(0, 9_999_999), DecimalPlaces(2)] decimal? PurchasePrice);
 
@@ -44,7 +45,7 @@ public record PartResponse(
 }
 
 public record StockMovementResponse(
-    Guid Id, decimal QuantityChange, StockMovementReason Reason, int? WorkOrderNumber, string UserName, string? Note, DateTimeOffset CreatedAt);
+    Guid Id, decimal QuantityChange, StockMovementReason Reason, int? WorkOrderNumber, string? SupplierName, string UserName, string? Note, DateTimeOffset CreatedAt);
 
 public static class PartEndpoints
 {
@@ -159,6 +160,7 @@ public static class PartEndpoints
                  join w in db.WorkOrders on i.WorkOrderId equals w.Id
                  where i.Id == m.WorkOrderItemId
                  select (int?)w.Number).SingleOrDefault(),
+                db.Suppliers.Where(s => s.Id == m.SupplierId).Select(s => s.Name).SingleOrDefault(),
                 db.Users.Single(u => u.Id == m.UserId).FullName,
                 m.Note, m.CreatedAt))
             .ToListAsync());
@@ -167,7 +169,7 @@ public static class PartEndpoints
     private static Task<IResult> PurchaseAsync(
         Guid id, PurchaseRequest request, [FromHeader(Name = Idempotency.Header)] Guid? key,
         AppDbContext db, CurrentUser currentUser, StockService stock) =>
-        ChangeStockAsync(id, key, request.Quantity, StockMovementReason.Purchase, request.Note, db, currentUser, stock, request.UnitCost);
+        ChangeStockAsync(id, key, request.Quantity, StockMovementReason.Purchase, request.Note, db, currentUser, stock, request.UnitCost, request.SupplierId);
 
     private static async Task<IResult> CorrectAsync(
         Guid id, StockCorrectionRequest request, [FromHeader(Name = Idempotency.Header)] Guid? key,
@@ -178,7 +180,7 @@ public static class PartEndpoints
 
     private static async Task<IResult> ChangeStockAsync(
         Guid id, Guid? key, decimal change, StockMovementReason reason, string? note,
-        AppDbContext db, CurrentUser currentUser, StockService stock, decimal? unitCost = null)
+        AppDbContext db, CurrentUser currentUser, StockService stock, decimal? unitCost = null, Guid? supplierId = null)
     {
         if (key is null) return Idempotency.KeyMissing();
 
@@ -194,11 +196,15 @@ public static class PartEndpoints
 
         var earlier = await db.StockMovements.AsNoTracking().SingleOrDefaultAsync(m => m.IdempotencyKey == key);
         if (earlier is not null)
-            return earlier.PartId == id && earlier.Reason == reason && earlier.QuantityChange == change && earlier.UnitCost == unitCost
+            return earlier.PartId == id && earlier.Reason == reason && earlier.QuantityChange == change
+                && earlier.UnitCost == unitCost && earlier.SupplierId == supplierId
                 ? Results.Ok(await ReadAsync(id, db))
                 : Idempotency.KeyReused();
 
-        if (!await stock.TryChangeAsync(id, change, reason, note: note, idempotencyKey: key, unitCost: unitCost))
+        if (supplierId is not null && !await db.Suppliers.AnyAsync(s => s.Id == supplierId && s.IsActive))
+            return Problems.BadRequest("Tedarikçi bulunamadı.");
+
+        if (!await stock.TryChangeAsync(id, change, reason, note: note, idempotencyKey: key, unitCost: unitCost, supplierId: supplierId))
             return Problems.Conflict("Stok sıfırın altına düşemez.");
         if (unitCost is not null)
             await db.Parts.Where(p => p.Id == id).ExecuteUpdateAsync(set => set.SetProperty(p => p.PurchasePrice, unitCost));

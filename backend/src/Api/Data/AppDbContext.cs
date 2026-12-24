@@ -23,6 +23,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
     public DbSet<WorkOrderItem> WorkOrderItems => Set<WorkOrderItem>();
     public DbSet<WorkOrderStatusChange> WorkOrderStatusChanges => Set<WorkOrderStatusChange>();
     public DbSet<Part> Parts => Set<Part>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<AccountTransaction> AccountTransactions => Set<AccountTransaction>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -159,9 +160,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             });
         });
 
+        model.Entity<Supplier>(e =>
+        {
+            ConfigureShopEntity(e);
+            // Aynı firma iki kez kaydedilirse alım geçmişi ikiye bölünürdü.
+            e.HasIndex(x => new { x.ShopId, x.Name }).IsUnique();
+        });
+
         model.Entity<StockMovement>(e =>
         {
             ConfigureShopEntity(e);
+            BelongsTo<StockMovement, Supplier>(e, x => new { x.ShopId, x.SupplierId });
             BelongsTo<StockMovement, Part>(e, x => new { x.ShopId, x.PartId });
             BelongsTo<StockMovement, WorkOrderItem>(e, x => new { x.ShopId, x.WorkOrderItemId });
             BelongsTo<StockMovement, User>(e, x => new { x.ShopId, x.UserId });
@@ -171,6 +180,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             {
                 t.HasCheckConstraint("ck_stock_movements_quantity_change", "quantity_change <> 0");
                 t.HasCheckConstraint("ck_stock_movements_unit_cost", "unit_cost >= 0");
+                t.HasCheckConstraint("ck_stock_movements_supplier", "supplier_id is null or reason = 'purchase'");
                 t.HasCheckConstraint("ck_stock_movements_reason", EnumCheck<StockMovementReason>("reason"));
             });
         });

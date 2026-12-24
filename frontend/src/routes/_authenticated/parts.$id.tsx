@@ -209,10 +209,14 @@ function Movements({ part }: { part: Part }) {
   )
 }
 
-function describeMovement({ reason, workOrderNumber }: StockMovement): string {
+function describeMovement({
+  reason,
+  workOrderNumber,
+  supplierName,
+}: StockMovement): string {
   switch (reason) {
     case 'purchase':
-      return 'Stok girişi'
+      return supplierName ? `Stok girişi, ${supplierName}` : 'Stok girişi'
     case 'work_order':
       return `İş emri ${workOrderNumber} için kullanıldı`
     case 'return':

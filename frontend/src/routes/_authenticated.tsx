@@ -82,7 +82,12 @@ const sections = [
     icon: ContactRound,
     match: ['/customers'],
   },
-  { to: '/parts', label: 'Stok', icon: Boxes, match: ['/parts'] },
+  {
+    to: '/parts',
+    label: 'Stok',
+    icon: Boxes,
+    match: ['/parts', '/suppliers'],
+  },
   {
     to: '/accounts',
     label: 'Borçlar',

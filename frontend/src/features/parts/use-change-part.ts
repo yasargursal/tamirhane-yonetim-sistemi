@@ -23,6 +23,9 @@ export function useChangePart(
       queryClient.setQueryData(['parts', 'detail', part.id], part)
       onDone?.(part)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['parts'] }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['parts'] })
+      queryClient.invalidateQueries({ queryKey: ['suppliers'] }) // alım geçmişi
+    },
   })
 }
