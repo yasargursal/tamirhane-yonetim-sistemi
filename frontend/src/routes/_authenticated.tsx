@@ -86,7 +86,7 @@ const sections = [
     to: '/parts',
     label: 'Stok',
     icon: Boxes,
-    match: ['/parts', '/suppliers'],
+    match: ['/parts', '/suppliers', '/purchase-orders'],
   },
   {
     to: '/accounts',

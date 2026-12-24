@@ -354,6 +354,132 @@ namespace Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Api.Data.Entities.PurchaseOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_orders");
+
+                    b.HasAlternateKey("ShopId", "Id")
+                        .HasName("ak_purchase_orders_shop_id_id");
+
+                    b.HasIndex("ShopId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchase_orders_shop_id_idempotency_key");
+
+                    b.HasIndex("ShopId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchase_orders_shop_id_number");
+
+                    b.HasIndex("ShopId", "Status")
+                        .HasDatabaseName("ix_purchase_orders_shop_id_status");
+
+                    b.HasIndex("ShopId", "SupplierId")
+                        .HasDatabaseName("ix_purchase_orders_shop_id_supplier_id");
+
+                    b.HasIndex("ShopId", "UserId")
+                        .HasDatabaseName("ix_purchase_orders_shop_id_user_id");
+
+                    b.ToTable("purchase_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_orders_status", "status in ('open', 'received', 'cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.PurchaseOrderItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("PartId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("part_id");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<Guid?>("StockMovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_movement_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_order_items");
+
+                    b.HasAlternateKey("ShopId", "Id")
+                        .HasName("ak_purchase_order_items_shop_id_id");
+
+                    b.HasIndex("ShopId", "PartId")
+                        .HasDatabaseName("ix_purchase_order_items_shop_id_part_id");
+
+                    b.HasIndex("ShopId", "StockMovementId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchase_order_items_shop_id_stock_movement_id");
+
+                    b.HasIndex("ShopId", "PurchaseOrderId", "PartId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchase_order_items_shop_id_purchase_order_id_part_id");
+
+                    b.ToTable("purchase_order_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_order_items_quantity", "quantity > 0");
+                        });
+                });
+
             modelBuilder.Entity("Api.Data.Entities.Shop", b =>
                 {
                     b.Property<Guid>("Id")
@@ -371,6 +497,12 @@ namespace Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<int>("NextPurchaseOrderNo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("next_purchase_order_no");
+
                     b.Property<int>("NextWorkOrderNo")
                         .HasColumnType("integer")
                         .HasColumnName("next_work_order_no");
@@ -384,6 +516,8 @@ namespace Api.Data.Migrations
 
                     b.ToTable("shops", null, t =>
                         {
+                            t.HasCheckConstraint("ck_shops_next_purchase_order_no", "next_purchase_order_no > 0");
+
                             t.HasCheckConstraint("ck_shops_next_work_order_no", "next_work_order_no > 0");
                         });
                 });
@@ -1104,6 +1238,65 @@ namespace Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_parts_shops_shop_id");
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.PurchaseOrder", b =>
+                {
+                    b.HasOne("Api.Data.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_orders_shops_shop_id");
+
+                    b.HasOne("Api.Data.Entities.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "SupplierId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_orders_suppliers_shop_id_supplier_id");
+
+                    b.HasOne("Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "UserId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_orders_users_shop_id_user_id");
+                });
+
+            modelBuilder.Entity("Api.Data.Entities.PurchaseOrderItem", b =>
+                {
+                    b.HasOne("Api.Data.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_items_shops_shop_id");
+
+                    b.HasOne("Api.Data.Entities.Part", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "PartId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_items_parts_shop_id_part_id");
+
+                    b.HasOne("Api.Data.Entities.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "PurchaseOrderId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_items_purchase_orders_shop_id_purchase_order");
+
+                    b.HasOne("Api.Data.Entities.StockMovement", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId", "StockMovementId")
+                        .HasPrincipalKey("ShopId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_purchase_order_items_stock_movements_shop_id_stock_movement");
                 });
 
             modelBuilder.Entity("Api.Data.Entities.StockMovement", b =>

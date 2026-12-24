@@ -17,6 +17,9 @@ import {
   type Part,
   type Profit,
   type ProfitTotals,
+  type PurchaseNeed,
+  type PurchaseOrder,
+  type PurchaseOrderSummary,
   type ServiceReminder,
   type StatusChange,
   type StockMovement,
@@ -245,6 +248,34 @@ export const supplierAccountQuery = (id: string) =>
     queryKey: ['suppliers', 'account', id],
     queryFn: () =>
       api<SupplierAccount>(`/suppliers/${encodeURIComponent(id)}/account`),
+  })
+
+export const purchaseNeedsQuery = queryOptions({
+  queryKey: ['purchasing', 'needs'],
+  queryFn: () => api<PurchaseNeed[]>('/purchase-needs'),
+  staleTime: 0, // iş emrine eklenen her parça listeyi değiştirebilir
+})
+
+export const purchaseOrdersQuery = (openOnly: boolean) =>
+  infiniteQueryOptions({
+    queryKey: ['purchasing', 'list', openOnly],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
+      if (openOnly) params.set('open', 'true')
+      if (pageParam !== null) params.set('before', String(pageParam))
+      return api<PurchaseOrderSummary[]>(`/purchase-orders?${params}`)
+    },
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) =>
+      page.length === PAGE_SIZE ? page[page.length - 1].number : null,
+    placeholderData: keepPreviousData,
+  })
+
+export const purchaseOrderQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['purchasing', 'detail', id],
+    queryFn: () =>
+      api<PurchaseOrder>(`/purchase-orders/${encodeURIComponent(id)}`),
   })
 
 export const debtorsQuery = queryOptions({

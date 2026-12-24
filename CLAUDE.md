@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi ile işlem kaydı ekranı da eklendi. Araç hazır olunca WhatsApp ile haber verme düğmesi ve bakım hatırlatma listesi eklendi. Tedarikçi ve satın alma modülü (Yaşar istedi) üç adımda yapılıyor: 1) tedarikçi kaydı ve alım geçmişi bitti, 2) tedarikçiye borç bitti, 3) satın alma siparişi. Kurulum adımları `README.md` dosyasında.
+**Durum (24 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi ile işlem kaydı ekranı da eklendi. Araç hazır olunca WhatsApp ile haber verme düğmesi ve bakım hatırlatma listesi eklendi. Tedarikçi ve satın alma modülü (Yaşar istedi) bitti: tedarikçi kaydı ve alım geçmişi, tedarikçiye borç, satın alma siparişi. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -116,6 +116,10 @@ erDiagram
   suppliers ||--o{ stock_movements : ""
   suppliers ||--o{ supplier_transactions : ""
   stock_movements ||--o{ supplier_transactions : ""
+  suppliers ||--o{ purchase_orders : ""
+  purchase_orders ||--o{ purchase_order_items : ""
+  parts ||--o{ purchase_order_items : ""
+  stock_movements |o--o| purchase_order_items : ""
   work_order_items ||--o{ stock_movements : ""
   customers ||--o{ account_transactions : ""
   work_orders ||--o{ account_transactions : ""
@@ -126,7 +130,7 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 
 | Tablo | Alanlar |
 |---|---|
-| `shops` | id, name, phone?, next_work_order_no |
+| `shops` | id, name, phone?, next_work_order_no, next_purchase_order_no |
 | `users` | id, full_name, username (unique), password_hash, role (`owner`, `cashier`, `mechanic`), is_active |
 | `customers` | id, full_name, phone?, note? |
 | `vehicles` | id, customer_id, plate, brand?, model?, year?, next_service_on?, next_service_km?, service_reminded_on? |
@@ -137,6 +141,8 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `parts` | id, name, code?, unit, quantity_on_hand, min_quantity, sale_price, purchase_price?, is_active |
 | `suppliers` | id, name, contact_name?, phone?, note?, is_active |
 | `stock_movements` | id, part_id, supplier_id?, quantity_change, reason (`purchase`, `work_order`, `return`, `correction`, `purchase_cancellation`), unit_cost?, work_order_item_id?, cancels_movement_id?, user_id, note?, idempotency_key? |
+| `purchase_orders` | id, number, supplier_id, status (`open`, `received`, `cancelled`), note?, user_id, idempotency_key? |
+| `purchase_order_items` | id, purchase_order_id, part_id, quantity, stock_movement_id? |
 | `supplier_transactions` | id, supplier_id, type (`purchase`, `payment`, `correction`, `cancellation`), amount, payment_method?, stock_movement_id?, cancels_transaction_id?, user_id, note?, idempotency_key? |
 | `account_transactions` | id, customer_id, work_order_id?, type (`charge`, `payment`, `correction`, `cancellation`), amount, payment_method?, cancels_transaction_id?, user_id, note?, idempotency_key? |
 | `audit_entries` | id, user_id, action (`created`, `updated`, `removed`), entity, entity_id, subject_id, changes (jsonb) |
@@ -150,6 +156,7 @@ Kısıtlar ve indeksler:
 - `stock_movements`: `unique (shop_id, idempotency_key)`.
 - `suppliers`: `unique (shop_id, name)`. `stock_movements.supplier_id` yalnızca `purchase` hareketinde dolu olabilir.
 - `supplier_transactions`: `purchase` artı, `payment` eksi tutardır. Bir stok girişi bir kez borç yazar (kısmi unique indeks), bir kayıt bir kez iptal edilir. Alım iptali de `unique (shop_id, cancels_movement_id)` ile bir kez yapılır.
+- `purchase_orders`: `unique (shop_id, number)`. `purchase_order_items`: bir parça siparişte bir kez geçer, bir stok hareketi tek satıra bağlanır.
 - `work_order_items`: `quantity > 0`. `part` satırında `part_id` dolu, `labor` satırında boş olmalı.
 - `account_transactions`: `(shop_id, customer_id)` indeksi, `unique (shop_id, idempotency_key)`. `charge` artı, `payment` eksi tutardır; `correction` iki yönde olabilir, `cancellation` artıdır ve `cancels_transaction_id` ile iptal ettiği ödemeye bağlanır (`unique (shop_id, cancels_transaction_id)`). `payment_method`: `cash`, `card`, `transfer`.
 
@@ -223,6 +230,18 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 - Tedarikçiye ödenen para özetteki tahsilattan ve kârdan düşülmez. Kâr, parça satılınca alış fiyatıyla zaten hesaplanır; ödeme de düşülseydi maliyet iki kez sayılırdı.
 - Telefonda alt menü dolu olduğu için Stok sayfasından açılır (`/suppliers`).
 
+**Satın alma siparişi**
+- Sipariş stoğu ve borcu değiştirmez. İkisi de mal gelince, tekli stok girişiyle aynı kodla (`StockService.PurchaseAsync`) ve tek transaction içinde yazılır.
+- "Sipariş verilmesi gerekenler" (`/api/purchase-needs`) her okumada hesaplanır: eldeki miktar ile açık siparişlerde beklenen miktarın toplamı en az miktarın altındaysa parça listeye girer. Öneri en az miktara tamamlar, yukarı yuvarlanır ve değiştirilebilir. Tedarikçi olarak parçanın son alındığı firma önerilir. Sipariş kendiliğinden verilmez.
+- Kaydedilen siparişin satırları değişmez; yanlışsa iptal edilip yeniden verilir. Teslim alınan ve iptal edilen sipariş son durumdadır.
+- Teslimde gelen miktar ve alış fiyatı yazılır. Sipariş bir kez teslim alınır: eksik gelen parça için açık kalmaz, parça hâlâ azsa listeye yeniden düşer. Hiçbiri gelmediyse sipariş iptal edilir.
+- Peşin ödeme için gelen her parçanın fiyatı gerekir. Yanlış teslim, alım iptaliyle parça parça düzeltilir.
+- Sipariş yanıtlarında alış fiyatı yoktur, çünkü kasiyer de görür. Usta siparişleri göremez.
+- Sipariş verirken de kilit sırası önce parçalar (kimlik sırasıyla), sonra tedarikçidir. Test, ters sırada kilitlenme olduğunu gösterdi.
+- Açık siparişi olan tedarikçi kaldırılamaz.
+- WhatsApp mesajı `wa.me` ile hazırlanır, göndere kullanıcı basar; gönderildiği bilinemez.
+- Stok sayfasından açılır (`/purchase-orders`).
+
 **Veresiye**
 - Teslimde iş emrinin toplamı kadar `charge` yazılır. Ödeme alındıysa aynı transaction içinde `payment` de yazılır.
 - Yalnızca `ready` durumundaki iş emri teslim edilir. Tutarı sıfırsa `charge` yazılmaz.
@@ -255,7 +274,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 | Müşteri, araç, randevu, bakım planı ve iş emri görme, ekleme | ✓ | ✓ | ✓ |
 | İş emrine parça ve işçilik ekleme | ✓ | ✓ | ✓ |
 | Teslim etme, ödeme alma, borçları görme | | ✓ | ✓ |
-| Stok girişi, tedarikçi görme ve düzeltme | | ✓ | ✓ |
+| Stok girişi, satın alma siparişi, tedarikçi görme ve düzeltme | | ✓ | ✓ |
 | Fiyat, stok ve hesap düzeltme, ödeme iptali, kullanıcı yönetimi | | | ✓ |
 | Özet ekranı, alış fiyatı, alım geçmişi ve iptali, tedarikçi hesabı, kâr ve işlem kaydı | | | ✓ |
 

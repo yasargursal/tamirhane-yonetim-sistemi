@@ -179,6 +179,50 @@ export type SupplierPurchase = {
   isCancelled: boolean
 }
 
+export type PurchaseNeed = {
+  partId: string
+  partName: string
+  code: string | null
+  unit: string
+  quantityOnHand: number
+  minQuantity: number
+  /** Açık siparişlerde beklenen miktar */
+  onOrder: number
+  suggestedQuantity: number
+  /** Parçanın en son alındığı tedarikçi */
+  supplierId: string | null
+  supplierName: string | null
+}
+
+export type PurchaseOrderStatus = 'open' | 'received' | 'cancelled'
+export type PurchaseOrderSummary = {
+  id: string
+  number: number
+  status: PurchaseOrderStatus
+  supplierName: string
+  itemCount: number
+  createdAt: string
+}
+export type PurchaseOrder = {
+  id: string
+  number: number
+  status: PurchaseOrderStatus
+  supplier: Supplier
+  note: string | null
+  userName: string
+  createdAt: string
+  items: {
+    id: string
+    partId: string
+    partName: string
+    code: string | null
+    unit: string
+    quantity: number
+    receivedQuantity: number | null
+    isCancelled: boolean
+  }[]
+}
+
 export type SupplierBalance = { supplierId: string; balance: number }
 export type SupplierTransaction = {
   id: string

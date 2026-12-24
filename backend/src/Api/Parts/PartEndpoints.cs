@@ -55,7 +55,6 @@ public record StockMovementResponse(
 public static class PartEndpoints
 {
     private const int MaxResults = 100;
-    private const decimal MaxPurchaseTotal = 9_999_999;
 
     public static void MapPartEndpoints(this IEndpointRouteBuilder app)
     {
@@ -178,8 +177,8 @@ public static class PartEndpoints
         AppDbContext db, CurrentUser currentUser, StockService stock) =>
         request.PaidWith is not null && (request.SupplierId is null || request.UnitCost is null)
             ? Problems.BadRequest("Ödeme yazmak için tedarikçi ve alış fiyatı gerekli.")
-            : request.Quantity * request.UnitCost > MaxPurchaseTotal
-            ? Problems.BadRequest("Alımın toplam tutarı çok büyük. Miktarı ve fiyatı kontrol et.")
+            : request.Quantity * request.UnitCost > StockService.MaxPurchaseTotal
+            ? StockService.PurchaseTooLarge()
             : await ChangeStockAsync(id, key, request.Quantity, StockMovementReason.Purchase, request.Note, db, currentUser, stock,
                 request.UnitCost, request.SupplierId, request.PaidWith);
 
@@ -247,14 +246,10 @@ public static class PartEndpoints
         if (supplierId is { } supplier && await SupplierAccountEndpoints.LockAsync(supplier, shopId, db) is not { IsActive: true })
             return Problems.BadRequest("Tedarikçi bulunamadı.");
 
-        var movement = await stock.TryChangeAsync(id, change, reason, note: note, idempotencyKey: key, unitCost: unitCost, supplierId: supplierId);
-        if (movement is null)
+        if (reason == StockMovementReason.Purchase)
+            await stock.PurchaseAsync(id, change, unitCost, supplierId, paidWith, note, key);
+        else if (await stock.TryChangeAsync(id, change, reason, note: note, idempotencyKey: key) is null)
             return Problems.Conflict("Stok sıfırın altına düşemez.");
-        if (unitCost is not null)
-            await db.Parts.Where(p => p.Id == id).ExecuteUpdateAsync(set => set.SetProperty(p => p.PurchasePrice, unitCost));
-        if (supplierId is not null && unitCost is not null)
-            SupplierAccountEndpoints.AddPurchase(
-                supplierId.Value, movement.Id, WorkOrderItem.CalculateTotal(change, unitCost.Value), paidWith, db, currentUser);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return Results.Ok(await ReadAsync(id, db));

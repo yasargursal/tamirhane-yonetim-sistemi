@@ -24,6 +24,7 @@ export const topics = {
     entities: ['supplier', 'supplier_transaction'],
   },
   accounts: { label: 'Ödeme ve borç', entities: ['account_transaction'] },
+  purchasing: { label: 'Siparişler', entities: ['purchase_order'] },
   users: { label: 'Kullanıcılar', entities: ['user'] },
 } as const
 export type Topic = keyof typeof topics
@@ -36,6 +37,8 @@ const statusNames: Record<string, string> = {
   cancelled: 'İptal',
   expected: 'Bekleniyor',
   arrived: 'Geldi',
+  open: 'Açık',
+  received: 'Teslim alındı',
 }
 const methodNames: Record<string, string> = {
   cash: 'Nakit',
@@ -205,6 +208,12 @@ export function describe({ entity, action, changes }: AuditEntry): string {
       if (active)
         return active.new ? 'Tedarikçi geri getirildi' : 'Tedarikçi kaldırıldı'
       return 'Tedarikçi bilgisi değişti'
+    }
+    case 'purchase_order': {
+      if (created) return 'Tedarikçiye sipariş verildi'
+      return find('status')?.new === 'received'
+        ? 'Sipariş teslim alındı'
+        : 'Sipariş iptal edildi'
     }
     case 'stock_movement':
       switch (find('reason')?.new) {

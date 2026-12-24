@@ -74,6 +74,8 @@ public static class SupplierEndpoints
         // Kaldırılan firma listeden çıkar, açık kalan borç unutulurdu.
         if (request.IsActive == false && await SupplierAccountEndpoints.BalanceAsync(id, db) != 0)
             return Problems.Conflict("Bu tedarikçinin hesabı kapalı değil. Kaldırmadan önce borcu öde veya hesabı düzelt.");
+        if (request.IsActive == false && await db.PurchaseOrders.AnyAsync(o => o.SupplierId == id && o.Status == PurchaseOrderStatus.Open))
+            return Problems.Conflict("Bu tedarikçiye verilmiş açık sipariş var. Önce siparişi teslim al veya iptal et.");
         supplier.IsActive = request.IsActive!.Value;
         await db.SaveChangesAsync();
         await transaction.CommitAsync();

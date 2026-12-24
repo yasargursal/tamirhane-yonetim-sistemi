@@ -25,6 +25,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
     public DbSet<Part> Parts => Set<Part>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<SupplierTransaction> SupplierTransactions => Set<SupplierTransaction>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderItem> PurchaseOrderItems => Set<PurchaseOrderItem>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<AccountTransaction> AccountTransactions => Set<AccountTransaction>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -44,6 +46,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
         builder.Properties<StockMovementReason>().HaveConversion<SnakeCaseEnumConverter<StockMovementReason>>();
         builder.Properties<AccountTransactionType>().HaveConversion<SnakeCaseEnumConverter<AccountTransactionType>>();
         builder.Properties<SupplierTransactionType>().HaveConversion<SnakeCaseEnumConverter<SupplierTransactionType>>();
+        builder.Properties<PurchaseOrderStatus>().HaveConversion<SnakeCaseEnumConverter<PurchaseOrderStatus>>();
         builder.Properties<AuditAction>().HaveConversion<SnakeCaseEnumConverter<AuditAction>>();
         builder.Properties<PaymentMethod>().HaveConversion<SnakeCaseEnumConverter<PaymentMethod>>();
     }
@@ -55,7 +58,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.HasQueryFilter(x => x.Id == CurrentShopId);
-            e.ToTable(t => t.HasCheckConstraint("ck_shops_next_work_order_no", "next_work_order_no > 0"));
+            e.Property(x => x.NextPurchaseOrderNo).HasDefaultValue(1); // tablo doluyken eklendi, eski dükkanlar da 1'den başlar
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_shops_next_work_order_no", "next_work_order_no > 0");
+                t.HasCheckConstraint("ck_shops_next_purchase_order_no", "next_purchase_order_no > 0");
+            });
         });
 
         model.Entity<User>(e =>
@@ -189,6 +197,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
                 t.HasCheckConstraint("ck_stock_movements_cancels", "(reason = 'purchase_cancellation') = (cancels_movement_id is not null)");
                 t.HasCheckConstraint("ck_stock_movements_reason", EnumCheck<StockMovementReason>("reason"));
             });
+        });
+
+        model.Entity<PurchaseOrder>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<PurchaseOrder, Supplier>(e, x => new { x.ShopId, x.SupplierId });
+            BelongsTo<PurchaseOrder, User>(e, x => new { x.ShopId, x.UserId });
+            e.HasIndex(x => new { x.ShopId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.ShopId, x.Status });
+            e.HasIndex(x => new { x.ShopId, x.IdempotencyKey }).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint("ck_purchase_orders_status", EnumCheck<PurchaseOrderStatus>("status")));
+        });
+
+        model.Entity<PurchaseOrderItem>(e =>
+        {
+            ConfigureShopEntity(e);
+            BelongsTo<PurchaseOrderItem, PurchaseOrder>(e, x => new { x.ShopId, x.PurchaseOrderId });
+            BelongsTo<PurchaseOrderItem, Part>(e, x => new { x.ShopId, x.PartId });
+            BelongsTo<PurchaseOrderItem, StockMovement>(e, x => new { x.ShopId, x.StockMovementId });
+            e.HasIndex(x => new { x.ShopId, x.PurchaseOrderId, x.PartId }).IsUnique();
+            e.HasIndex(x => new { x.ShopId, x.StockMovementId }).IsUnique();
+            e.Property(x => x.Quantity).HasPrecision(12, 3);
+            e.ToTable(t => t.HasCheckConstraint("ck_purchase_order_items_quantity", "quantity > 0"));
         });
 
         model.Entity<SupplierTransaction>(e =>

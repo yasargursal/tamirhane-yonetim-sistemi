@@ -63,13 +63,22 @@ function PartsPage() {
         />
       )}
       {me.role !== 'mechanic' && (
-        <Link
-          to='/suppliers'
-          className='-my-2 inline-flex h-11 items-center gap-1 font-medium text-primary'
-        >
-          Tedarikçiler
-          <ChevronRight className='size-4' />
-        </Link>
+        <nav aria-label='Satın alma' className='-mt-2 mb-4 flex gap-6'>
+          <Link
+            to='/purchase-orders'
+            className='inline-flex h-11 items-center gap-1 font-medium text-primary'
+          >
+            Siparişler
+            <ChevronRight className='size-4' />
+          </Link>
+          <Link
+            to='/suppliers'
+            className='inline-flex h-11 items-center gap-1 font-medium text-primary'
+          >
+            Tedarikçiler
+            <ChevronRight className='size-4' />
+          </Link>
+        </nav>
       )}
       <TextField
         label='Parça ara'

@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import { readyMessage, whatsappLink, whatsappNumber } from './whatsapp'
+import {
+  purchaseMessage,
+  readyMessage,
+  whatsappLink,
+  whatsappNumber,
+} from './whatsapp'
 
 it.each([
   ['0500 000 00 01', '905000000001'],
@@ -41,4 +46,34 @@ it('özel karakterler bağlantıyı bozmaz', () => {
   const url = new URL(whatsappLink('905000000001', text))
   expect(url.pathname).toBe('/905000000001')
   expect(url.searchParams.get('text')).toBe(text)
+})
+
+it('sipariş mesajında her parça ayrı satırdadır', () => {
+  const item = {
+    id: '1',
+    partId: '1',
+    partName: 'Motor yağı',
+    code: 'YAG-1' as string | null,
+    unit: 'litre',
+    quantity: 4.5,
+    receivedQuantity: null,
+    isCancelled: false,
+  }
+  const supplier = {
+    id: '1',
+    name: 'Uydurma Yedek Parça',
+    contactName: null,
+    phone: null,
+    note: null,
+    isActive: true,
+  }
+  const items = [
+    item,
+    { ...item, partName: 'Balata', code: null, unit: 'takım', quantity: 2 },
+  ]
+  expect(
+    purchaseMessage({ number: 7, supplier, items, note: null }, shop)
+  ).toBe(
+    'Merhaba Uydurma Yedek Parça,\n7 numaralı siparişimiz:\n- Motor yağı (YAG-1): 4,5 litre\n- Balata: 2 takım\nÖrnek Oto Tamir, 0500 000 00 00'
+  )
 })

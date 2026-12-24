@@ -11,10 +11,15 @@ export function WhatsAppButton({
   phone,
   message,
   className,
+  label = 'WhatsApp ile haber ver',
+  recipient = 'Müşterinin',
 }: {
   phone: string | null
   message: string
   className?: string
+  label?: string
+  /** Numara eksikse gösterilen açıklama için: kimin telefonu */
+  recipient?: string
 }) {
   const number = phone && whatsappNumber(phone)
 
@@ -22,8 +27,8 @@ export function WhatsAppButton({
     return (
       <p className='text-sm text-muted-foreground'>
         {phone
-          ? 'WhatsApp ile haber vermek için müşterinin cep telefonu gerekli. Kayıtlı numara cep telefonu değil veya eksik.'
-          : 'Müşterinin telefonu kayıtlı değil, WhatsApp ile haber verilemez.'}
+          ? `WhatsApp ile haber vermek için ${recipient.toLocaleLowerCase('tr')} cep telefonu gerekli. Kayıtlı numara cep telefonu değil veya eksik.`
+          : `${recipient} telefonu kayıtlı değil, WhatsApp ile haber verilemez.`}
       </p>
     )
 
@@ -39,7 +44,7 @@ export function WhatsAppButton({
         rel='noopener noreferrer'
       >
         <MessageCircle />
-        WhatsApp ile haber ver
+        {label}
       </a>
     </Button>
   )

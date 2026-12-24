@@ -1,12 +1,11 @@
-import { useDeferredValue, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { formatMoney, formatNumber, parseNumber } from '@/lib/format'
-import { partsQuery } from '@/lib/queries'
+import { useState, type FormEvent } from 'react'
+import { formatMoney, parseNumber } from '@/lib/format'
 import { type Part } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/error-message'
 import { FormActions, TextField } from '@/components/field'
 import { NumberField } from '@/components/number-field'
+import { PartInfo, PartPicker } from '@/features/parts/part-picker'
 import { useChangeOrder } from './use-change-order'
 
 type Props = { orderId: string; onClose: () => void }
@@ -68,7 +67,8 @@ export function PartForm({ orderId, onClose }: Props) {
   const add = useChangeOrder(orderId, onClose)
   const amount = parseNumber(quantity, 3)
 
-  if (!part) return <PartPicker onPick={setPart} onClose={onClose} />
+  if (!part)
+    return <PartPicker onPick={setPart} onClose={onClose} inStockOnly />
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -114,72 +114,5 @@ export function PartForm({ orderId, onClose }: Props) {
         onCancel={onClose}
       />
     </form>
-  )
-}
-
-function PartPicker({
-  onPick,
-  onClose,
-}: {
-  onPick: (part: Part) => void
-  onClose: () => void
-}) {
-  const [search, setSearch] = useState('')
-  const { data: parts, error } = useQuery(
-    partsQuery({ search: useDeferredValue(search.trim()) })
-  )
-
-  return (
-    <div className={formClass}>
-      <TextField
-        label='Parça ara'
-        placeholder='Ad veya kod'
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        autoFocus
-        error={error?.message}
-      />
-      {parts?.length === 0 && (
-        <p className='text-sm text-muted-foreground'>Parça bulunamadı.</p>
-      )}
-      {parts && parts.length > 0 && (
-        <ul className='max-h-80 divide-y overflow-y-auto rounded-md border'>
-          {parts.map((part) => (
-            <li key={part.id}>
-              <button
-                type='button'
-                disabled={part.quantityOnHand <= 0}
-                className='w-full p-3 text-left outline-none hover:bg-accent focus-visible:bg-accent disabled:opacity-60'
-                onClick={() => onPick(part)}
-              >
-                <PartInfo part={part} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Button
-        type='button'
-        variant='outline'
-        className='h-12 w-full bg-card text-base'
-        onClick={onClose}
-      >
-        Vazgeç
-      </Button>
-    </div>
-  )
-}
-
-function PartInfo({ part }: { part: Part }) {
-  return (
-    <span className='min-w-0'>
-      <span className='block font-medium break-words'>{part.name}</span>
-      <span className='block text-sm text-muted-foreground tabular-nums'>
-        {formatMoney(part.salePrice)},{' '}
-        {part.quantityOnHand > 0
-          ? `stokta ${formatNumber(part.quantityOnHand)} ${part.unit}`
-          : 'stokta yok'}
-      </span>
-    </span>
   )
 }

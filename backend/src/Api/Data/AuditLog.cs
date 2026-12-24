@@ -42,6 +42,9 @@ public static class AuditLog
         [typeof(StockMovement)] = new(e => ((StockMovement)e).PartId,
             [nameof(StockMovement.Reason), nameof(StockMovement.QuantityChange), nameof(StockMovement.UnitCost), nameof(StockMovement.SupplierId), nameof(StockMovement.Note)],
             [nameof(StockMovement.PartId), nameof(StockMovement.WorkOrderItemId), nameof(StockMovement.CancelsMovementId), nameof(StockMovement.UserId), nameof(StockMovement.IdempotencyKey)]),
+        [typeof(PurchaseOrder)] = new(e => e.Id,
+            [nameof(PurchaseOrder.Status), nameof(PurchaseOrder.SupplierId), nameof(PurchaseOrder.Note)],
+            [nameof(PurchaseOrder.Number), nameof(PurchaseOrder.UserId), nameof(PurchaseOrder.IdempotencyKey)]),
         [typeof(SupplierTransaction)] = new(e => ((SupplierTransaction)e).SupplierId,
             [nameof(SupplierTransaction.Type), nameof(SupplierTransaction.Amount), nameof(SupplierTransaction.PaymentMethod), nameof(SupplierTransaction.Note)],
             [nameof(SupplierTransaction.SupplierId), nameof(SupplierTransaction.StockMovementId), nameof(SupplierTransaction.UserId), nameof(SupplierTransaction.CancelsTransactionId), nameof(SupplierTransaction.IdempotencyKey)]),
@@ -53,8 +56,8 @@ public static class AuditLog
             [nameof(User.PasswordHash)]), // değeri asla yazılmaz, yalnızca değiştiği yazılır
     };
 
-    /// <summary>Kendisi zaten kayıt olan tablolar.</summary>
-    private static readonly Type[] Unlogged = [typeof(AuditEntry), typeof(WorkOrderStatusChange)];
+    /// <summary>Kendisi zaten kayıt olan tablolar. Sipariş satırları da değişmez, siparişin içinde görünür.</summary>
+    private static readonly Type[] Unlogged = [typeof(AuditEntry), typeof(WorkOrderStatusChange), typeof(PurchaseOrderItem)];
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {

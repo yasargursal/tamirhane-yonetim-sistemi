@@ -1,6 +1,11 @@
-import { formatMoney, formatPlate } from './format'
+import { formatMoney, formatNumber, formatPlate } from './format'
 import { formatService, isServiceDue } from './service'
-import { type Me, type ServiceReminder, type WorkOrder } from './types'
+import {
+  type Me,
+  type PurchaseOrder,
+  type ServiceReminder,
+  type WorkOrder,
+} from './types'
 
 /**
  * WhatsApp numarayı ülke koduyla ve yalnızca rakamla ister: "0532 123 45 67" → "905321234567".
@@ -49,6 +54,23 @@ export const serviceMessage = (
     'Uygun olduğunuz günü yazarsanız randevu verelim.',
     signature(shop),
   ].join('\n')
+
+export const purchaseMessage = (
+  order: Pick<PurchaseOrder, 'number' | 'supplier' | 'items' | 'note'>,
+  shop: Pick<Me, 'shopName' | 'shopPhone'>
+): string =>
+  [
+    `Merhaba ${order.supplier.contactName ?? order.supplier.name},`,
+    `${order.number} numaralı siparişimiz:`,
+    ...order.items.map(
+      (item) =>
+        `- ${item.partName}${item.code ? ` (${item.code})` : ''}: ${formatNumber(item.quantity)} ${item.unit}`
+    ),
+    order.note && `Not: ${order.note}`,
+    signature(shop),
+  ]
+    .filter(Boolean)
+    .join('\n')
 
 export const whatsappLink = (number: string, message: string) =>
   `https://wa.me/${number}?text=${encodeURIComponent(message)}`
