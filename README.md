@@ -17,7 +17,7 @@ Görüntülerdeki bütün kişi, telefon ve plakalar uydurmadır.
 ## Neler yapar
 
 - Plakayla araç geçmişi, iş emri, arıza tespiti ve durum geçmişi
-- Randevu: günlük liste, aynı saat uyarısı, araç gelince tek dokunuşla iş emri
+- Randevu: günlük ve haftalık görünüm, aynı saat uyarısı, araç gelince tek dokunuşla iş emri
 - Parça ve işçilik; eklenen parça stoktan düşer, iptalde geri döner
 - Veresiye takibi, kısmi ödeme, ödeme iptali, patron için günlük ve aylık özet
 - Yazdırılabilir servis formu

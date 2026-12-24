@@ -76,10 +76,11 @@ export const workOrderListQuery = (filter: OrderFilter) =>
     placeholderData: keepPreviousData,
   })
 
-export const appointmentsQuery = (day: string) =>
+/** to verilmezse yalnızca from günü. */
+export const appointmentsQuery = (from: string, to = from) =>
   queryOptions({
-    queryKey: ['appointments', day],
-    queryFn: () => api<Appointment[]>(`/appointments?from=${day}`),
+    queryKey: ['appointments', from, to],
+    queryFn: () => api<Appointment[]>(`/appointments?from=${from}&to=${to}`),
   })
 
 export const vehicleHistoryQuery = (plate: string) =>

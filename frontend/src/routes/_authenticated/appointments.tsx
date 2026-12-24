@@ -4,36 +4,46 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import {
   addDays,
+  formatWeek,
   formatWeekday,
   isoDate,
   normalizePlate,
+  startOfWeek,
   today,
 } from '@/lib/format'
 import { appointmentsQuery } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
-import { FormActions, TextField } from '@/components/field'
+import { ChoiceField, FormActions, TextField } from '@/components/field'
 import { AppointmentList } from '@/features/appointments/appointment-list'
+import { WeekView } from '@/features/appointments/week-view'
 
-// Gün adreste durur: araca girip geri dönünce kaybolmaz. Boşsa bugündür.
+// Gün ve görünüm adreste durur: araca girip geri dönünce kaybolmaz. Boşsa bugündür.
 export const Route = createFileRoute('/_authenticated/appointments')({
   component: AppointmentsPage,
-  validateSearch: (search): { day?: string } => ({ day: isoDate(search.day) }),
+  validateSearch: (search): { day?: string; view?: 'week' } => ({
+    day: isoDate(search.day),
+    view: search.view === 'week' ? 'week' : undefined,
+  }),
 })
 
 function AppointmentsPage() {
-  const { day = today() } = Route.useSearch()
+  const { day = today(), view } = Route.useSearch()
+  const isWeek = view === 'week'
+  const first = isWeek ? startOfWeek(day) : day
+  const last = isWeek ? addDays(first, 6) : day
+  const showsToday = first <= today() && today() <= last
   const navigate = Route.useNavigate()
   const [creating, setCreating] = useState(false)
   const {
     data: appointments,
     error,
     refetch,
-  } = useQuery(appointmentsQuery(day))
+  } = useQuery(appointmentsQuery(first, last))
   const goTo = (next: string) =>
     navigate({
-      search: { day: next === today() ? undefined : next },
+      search: { day: next === today() ? undefined : next, view },
       replace: true,
     })
 
@@ -62,14 +72,33 @@ function AppointmentsPage() {
           onCancel={() => setCreating(false)}
         />
       )}
+      <div className='sm:max-w-xs'>
+        <ChoiceField
+          label='Görünüm'
+          choices={[
+            { value: 'day', label: 'Günlük' },
+            { value: 'week', label: 'Haftalık' },
+          ]}
+          value={isWeek ? 'week' : 'day'}
+          onChange={(value) =>
+            navigate({
+              search: (prev) => ({
+                ...prev,
+                view: value === 'week' ? 'week' : undefined,
+              }),
+              replace: true,
+            })
+          }
+        />
+      </div>
       <div className='flex flex-wrap items-end justify-between gap-3'>
         <div className='flex w-full items-center justify-between gap-2 sm:w-auto'>
           <Button
             variant='outline'
             size='icon'
             className='size-11 bg-card'
-            aria-label='Önceki gün'
-            onClick={() => goTo(addDays(day, -1))}
+            aria-label={isWeek ? 'Önceki hafta' : 'Önceki gün'}
+            onClick={() => goTo(addDays(day, isWeek ? -7 : -1))}
           >
             <ChevronLeft />
           </Button>
@@ -77,15 +106,21 @@ function AppointmentsPage() {
             className='text-center font-semibold sm:min-w-56'
             aria-live='polite'
           >
-            {day === today() && 'Bugün, '}
-            {formatWeekday(day)}
+            {isWeek ? (
+              formatWeek(first)
+            ) : (
+              <>
+                {day === today() && 'Bugün, '}
+                {formatWeekday(day)}
+              </>
+            )}
           </h2>
           <Button
             variant='outline'
             size='icon'
             className='size-11 bg-card'
-            aria-label='Sonraki gün'
-            onClick={() => goTo(addDays(day, 1))}
+            aria-label={isWeek ? 'Sonraki hafta' : 'Sonraki gün'}
+            onClick={() => goTo(addDays(day, isWeek ? 7 : 1))}
           >
             <ChevronRight />
           </Button>
@@ -98,7 +133,7 @@ function AppointmentsPage() {
             value={day}
             onChange={(e) => e.target.value && goTo(e.target.value)}
           />
-          {day !== today() && (
+          {!showsToday && (
             <Button
               variant='outline'
               className='h-12 bg-card'
@@ -110,7 +145,9 @@ function AppointmentsPage() {
         </div>
       </div>
       {appointments ? (
-        appointments.length === 0 ? (
+        isWeek ? (
+          <WeekView monday={first} appointments={appointments} />
+        ) : appointments.length === 0 ? (
           <p className='text-muted-foreground'>Bu güne randevu yok.</p>
         ) : (
           <AppointmentList appointments={appointments} onMoved={goTo} />

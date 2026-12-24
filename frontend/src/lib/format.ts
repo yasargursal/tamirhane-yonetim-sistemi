@@ -74,6 +74,19 @@ export function addDays(day: string, days: number): string {
   result.setUTCDate(result.getUTCDate() + days)
   return result.toISOString().slice(0, 10)
 }
+/** Günün haftasının pazartesisi. */
+export function startOfWeek(day: string): string {
+  const daysSinceMonday = (new Date(day).getUTCDay() + 6) % 7
+  return addDays(day, -daysSinceMonday)
+}
+const dayAndMonth = new Intl.DateTimeFormat('tr-TR', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+})
+/** Pazartesiden pazara: "21–27 Aralık" */
+export const formatWeek = (monday: string) =>
+  dayAndMonth.formatRange(new Date(monday), new Date(addDays(monday, 6)))
 /** Adresten gelen değer gerçek bir gün değilse undefined döner. */
 export const isoDate = (value: unknown): string | undefined =>
   typeof value === 'string' &&

@@ -4,10 +4,12 @@ import {
   formatDate,
   formatNumber,
   formatPlate,
+  formatWeek,
   formatWeekday,
   isoDate,
   normalizePlate,
   parseNumber,
+  startOfWeek,
 } from './format'
 
 describe('plaka', () => {
@@ -54,6 +56,15 @@ it('güne gün ekler, ay ve yıl sonunu geçer', () => {
   expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
   expect(addDays('2028-03-01', -1)).toBe('2028-02-29')
   expect(formatWeekday('2026-12-25')).toBe('25 Aralık Cuma')
+})
+
+it('hafta pazartesi başlar, pazar biter', () => {
+  expect(startOfWeek('2026-12-21')).toBe('2026-12-21')
+  expect(startOfWeek('2026-12-27')).toBe('2026-12-21')
+  expect(startOfWeek('2027-01-01')).toBe('2026-12-28')
+  expect(formatWeek('2026-12-21').replace(/\s/g, ' ')).toMatch(
+    /^21 ?– ?27 Aralık$/
+  )
 })
 
 it.each([
