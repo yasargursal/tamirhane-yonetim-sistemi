@@ -18,6 +18,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { ProfitBreakdown } from '@/features/profit/profit-breakdown'
 import { DeliveryForm } from '@/features/work-orders/delivery-form'
 import { LaborForm, PartForm } from '@/features/work-orders/item-forms'
+import { NotifyCustomer } from '@/features/work-orders/notify-customer'
 import { EstimatedDelivery } from '@/features/work-orders/order-list'
 import { StatusHistory } from '@/features/work-orders/status-history'
 import { useChangeOrder } from '@/features/work-orders/use-change-order'
@@ -68,8 +69,9 @@ function OrderDetail({ order }: { order: WorkOrder }) {
         )}
       >
         {open && (
-          <div className='lg:col-start-2'>
+          <div className='space-y-4 lg:col-start-2'>
             <StatusPicker order={order} />
+            {order.status === 'ready' && <NotifyCustomer order={order} />}
           </div>
         )}
         <div

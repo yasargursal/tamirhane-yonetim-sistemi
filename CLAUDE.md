@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi ile işlem kaydı ekranı da eklendi. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi ile işlem kaydı ekranı da eklendi. Araç hazır olunca WhatsApp ile haber verme düğmesi eklendi. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -37,7 +37,7 @@ Temel akış:
 1. Araç gelir, plaka girilir. Kayıtlıysa geçmişi görünür, değilse müşteri ve araç eklenir.
 2. İş emri açılır.
 3. Parça ve işçilik eklenir. Eklenen parça stoktan düşer.
-4. İş biter, müşteriye haber verilir (ilk sürümde sistem dışından, telefonla).
+4. İş biter, müşteriye haber verilir (telefonla veya hazır WhatsApp mesajıyla).
 5. Araç teslim edilir. Tutar ödenir veya veresiye kalır.
 
 ## İlk sürümün kapsamı
@@ -172,6 +172,7 @@ Kısıtlar ve indeksler:
 - İş emrini değiştiren her işlem önce satırı `FOR UPDATE` ile kilitler (`ChangeOpenOrderAsync`).
 - Her durum değişikliği `work_order_status_changes` tablosuna yazılır (`ChangeOpenOrderAsync` içinde, tek yerden). Kayıtlar değiştirilmez ve silinmez.
 - Kilometre önceki kayıttan düşükse ekran uyarır ve onay ister, API engellemez.
+- `ready` durumunda "WhatsApp ile haber ver" düğmesi çıkar. Ücretli API yerine `wa.me` bağlantısı kullanılır: mesaj hazır gelir, göndere kullanıcı basar. Gönderilip gönderilmediği bilinemediği için kaydı tutulmaz. Kendiliğinden giden bildirim hâlâ kapsam dışıdır.
 - Tahmini teslim tarihi yalnızca gündür ve bağlayıcı değildir. Geçerse açık iş emrinde uyarı rengiyle görünür, hiçbir işlemi engellemez.
 - İş emri listesi numaraya göre sayfalanır (`before` ve `limit`), kaç kaydın atlanacağına göre değil.
 - Servis formu (`/work-orders/$id/print`) ayrı kütüphane kullanmaz, PDF'i tarayıcının yazdırma ekranı üretir. Ödeme ve kalan borç yazmaz, çünkü borç iş emrine değil müşteriye bağlıdır ve usta göremez.
