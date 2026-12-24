@@ -41,9 +41,14 @@ public static class DevSeeder
         var alisCar = new Vehicle { ShopId = shop.Id, CustomerId = ali.Id, Plate = "34ABC123", Brand = "Renault", Model = "Clio", Year = 2016 };
         var aysesCar = new Vehicle { ShopId = shop.Id, CustomerId = ayse.Id, Plate = "06XYZ456", Brand = "Fiat", Model = "Egea", Year = 2020 };
         var cansCar = new Vehicle { ShopId = shop.Id, CustomerId = can.Id, Plate = "35DEF789", Brand = "Volkswagen", Model = "Golf", Year = 2018 };
-        db.AddRange(alisCar, aysesCar, cansCar);
-
         var today = TurkeyTime.Today(TimeProvider.System);
+        var cansOldCar = new Vehicle
+        {
+            ShopId = shop.Id, CustomerId = can.Id, Plate = "16JKL321", Brand = "Ford", Model = "Focus", Year = 2014,
+            NextServiceOn = today.AddDays(10), NextServiceKm = 190_000,
+        };
+        db.AddRange(alisCar, aysesCar, cansCar, cansOldCar);
+
         db.AddRange(
             new Appointment { ShopId = shop.Id, VehicleId = cansCar.Id, ScheduledOn = today, ScheduledTime = new(14, 0), Complaint = "Klima soğutmuyor" },
             new Appointment { ShopId = shop.Id, VehicleId = alisCar.Id, ScheduledOn = today.AddDays(1), ScheduledTime = new(10, 30), Complaint = "Fren balatası değişecek" });

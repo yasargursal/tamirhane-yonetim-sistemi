@@ -14,7 +14,7 @@ public record WorkOrderItemResponse(Guid Id, WorkOrderItemType Type, string Desc
 
 public record WorkOrderResponse(
     Guid Id, int Number, WorkOrderStatus Status, Guid VehicleId, string Plate,
-    string? VehicleBrand, string? VehicleModel, int? VehicleYear, Guid CustomerId, string CustomerName, string? CustomerPhone,
+    string? VehicleBrand, string? VehicleModel, int? VehicleYear, DateOnly? NextServiceOn, int? NextServiceKm, Guid CustomerId, string CustomerName, string? CustomerPhone,
     Guid? AssignedUserId, string? AssignedUserName, string Complaint, string? Diagnosis, int? OdometerKm, int? PreviousOdometerKm,
     DateTimeOffset CreatedAt, DateOnly? EstimatedDeliveryOn, DateTimeOffset? DeliveredAt, List<WorkOrderItemResponse> Items)
 {
@@ -41,6 +41,8 @@ public static class WorkOrderQueries
             db.Vehicles.Single(v => v.Id == w.VehicleId).Brand,
             db.Vehicles.Single(v => v.Id == w.VehicleId).Model,
             db.Vehicles.Single(v => v.Id == w.VehicleId).Year,
+            db.Vehicles.Single(v => v.Id == w.VehicleId).NextServiceOn,
+            db.Vehicles.Single(v => v.Id == w.VehicleId).NextServiceKm,
             w.CustomerId, db.Customers.Single(c => c.Id == w.CustomerId).FullName,
             db.Customers.Single(c => c.Id == w.CustomerId).Phone,
             w.AssignedUserId, db.Users.Where(u => u.Id == w.AssignedUserId).Select(u => u.FullName).SingleOrDefault(),

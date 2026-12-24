@@ -5,6 +5,8 @@ import { ErrorMessage } from '@/components/error-message'
 import { ChoiceField, FormActions } from '@/components/field'
 import { NumberField } from '@/components/number-field'
 import { paymentMethods } from '@/features/accounts/payment-methods'
+import { NextServiceFields } from '@/features/reminders/next-service-fields'
+import { useNextService } from '@/features/reminders/use-next-service'
 import { useChangeOrder } from './use-change-order'
 
 export function DeliveryForm({ order }: { order: WorkOrder }) {
@@ -13,6 +15,10 @@ export function DeliveryForm({ order }: { order: WorkOrder }) {
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [showErrors, setShowErrors] = useState(false)
   const deliver = useChangeOrder(order.id)
+  const plan = order.nextServiceOn
+    ? { nextServiceOn: order.nextServiceOn, nextServiceKm: order.nextServiceKm }
+    : null
+  const nextService = useNextService('keep')
 
   const amount =
     paid === 'all'
@@ -28,11 +34,14 @@ export function DeliveryForm({ order }: { order: WorkOrder }) {
   function submit(event: FormEvent) {
     event.preventDefault()
     setShowErrors(true)
-    if (!valid) return
+    if (!valid || nextService.error) return
     deliver.mutate({
       path: '/delivery',
       method: 'POST',
-      body: { payment: amount > 0 ? { amount, method } : null },
+      body: {
+        payment: amount > 0 ? { amount, method } : null,
+        nextService: nextService.body,
+      },
     })
   }
 
@@ -86,6 +95,13 @@ export function DeliveryForm({ order }: { order: WorkOrder }) {
       ) : (
         <p>Tutar sıfır, borç yazılmayacak.</p>
       )}
+      <NextServiceFields
+        form={nextService}
+        plan={plan}
+        odometerKm={order.odometerKm ?? order.previousOdometerKm}
+        keepLabel={plan ? 'Aynı kalsın' : 'Yazma'}
+        showErrors={showErrors}
+      />
       <p className='text-sm text-muted-foreground'>
         Teslimden sonra iş emri değiştirilemez.
       </p>

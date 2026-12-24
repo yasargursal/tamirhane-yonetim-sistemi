@@ -5,6 +5,7 @@ using Api.Common;
 using Api.Data;
 using Api.Data.Entities;
 using Api.Parts;
+using Api.Vehicles;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.WorkOrders;
@@ -32,8 +33,8 @@ public record AddLaborRequest(
 
 public record AddPartRequest([Required] Guid? PartId, [Range(0.001, 9_999), DecimalPlaces(3)] decimal Quantity);
 
-/// <summary>Ödeme boşsa tutarın tamamı veresiye kalır.</summary>
-public record DeliverRequest(PaymentRequest? Payment);
+/// <summary>Ödeme boşsa tutarın tamamı veresiye kalır. Sonraki bakım boşsa aracın kayıtlı planı değişmez.</summary>
+public record DeliverRequest(PaymentRequest? Payment, NextServiceRequest? NextService);
 
 public record StatusChangeResponse(Guid Id, WorkOrderStatus NewStatus, string UserName, DateTimeOffset CreatedAt);
 
@@ -251,7 +252,8 @@ public static class WorkOrderEndpoints
         });
 
     /// <summary>Teslim, borç ve varsa ödeme tek transaction'dadır: ya hepsi kaydolur ya hiçbiri.</summary>
-    private static Task<IResult> DeliverAsync(Guid id, DeliverRequest request, AppDbContext db, CurrentUser currentUser) =>
+    private static Task<IResult> DeliverAsync(
+        Guid id, DeliverRequest request, AppDbContext db, CurrentUser currentUser, TimeProvider clock) =>
         ChangeOpenOrderAsync(id, db, currentUser, async workOrder =>
         {
             if (workOrder.Status != WorkOrderStatus.Ready)
@@ -263,6 +265,11 @@ public static class WorkOrderEndpoints
             var total = items.Sum(i => WorkOrderItem.CalculateTotal(i.Quantity, i.UnitPrice));
             if (request.Payment is { } p && p.Amount > total)
                 return Problems.BadRequest("Ödeme iş emrinin tutarından fazla olamaz.");
+            if (request.NextService is { } nextService)
+            {
+                var vehicle = await db.Vehicles.SingleAsync(v => v.Id == workOrder.VehicleId);
+                if (ServiceReminderEndpoints.SetNextService(vehicle, nextService, clock) is { } error) return error;
+            }
 
             workOrder.Status = WorkOrderStatus.Delivered;
             workOrder.DeliveredAt = DateTimeOffset.UtcNow;

@@ -57,6 +57,18 @@ const fields: Record<
   brand: { label: 'Marka' },
   model: { label: 'Model' },
   year: { label: 'Yıl' },
+  nextServiceOn: {
+    label: 'Sonraki bakım',
+    format: (v) => formatDate(String(v)),
+  },
+  nextServiceKm: {
+    label: 'Bakım kilometresi',
+    format: (v) => `${amount(v)} km`,
+  },
+  serviceRemindedOn: {
+    label: 'Haber verilen gün',
+    format: (v) => formatDate(String(v)),
+  },
   status: { label: 'Durum', format: named(statusNames) },
   scheduledOn: { label: 'Gün', format: (v) => formatDate(String(v)) },
   scheduledTime: { label: 'Saat', format: (v) => String(v).slice(0, 5) },
@@ -131,12 +143,22 @@ export function describe({ entity, action, changes }: AuditEntry): string {
   switch (entity) {
     case 'customer':
       return created ? 'Müşteri eklendi' : 'Müşteri bilgisi değişti'
-    case 'vehicle':
-      return created
-        ? 'Araç eklendi'
-        : find('customerId')
-          ? 'Aracın sahibi değişti'
-          : 'Araç bilgisi değişti'
+    case 'vehicle': {
+      if (created) return 'Araç eklendi'
+      if (find('customerId')) return 'Aracın sahibi değişti'
+      const service = find('nextServiceOn')
+      if (service)
+        return service.new
+          ? 'Sonraki bakım yazıldı'
+          : 'Bakım hatırlatması kaldırıldı'
+      if (find('nextServiceKm')) return 'Bakım kilometresi değişti'
+      const reminded = find('serviceRemindedOn')
+      if (reminded)
+        return reminded.new
+          ? 'Bakım için haber verildi'
+          : 'Bakım haberi geri alındı'
+      return 'Araç bilgisi değişti'
+    }
     case 'appointment': {
       if (created) return 'Randevu verildi'
       const status = find('status')?.new

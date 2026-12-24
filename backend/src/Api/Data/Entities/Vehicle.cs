@@ -18,6 +18,17 @@ public class Vehicle : ShopEntity
     public string? Model { get; set; }
     public int? Year { get; set; }
 
+    /// <summary>
+    /// Sonraki bakımın günü. Hatırlatmayı bu gün tetikler, çünkü aracın kilometresi ancak dükkana gelince öğrenilir.
+    /// </summary>
+    public DateOnly? NextServiceOn { get; set; }
+
+    /// <summary>İsteğe bağlı: "24 Haziran veya 130.000 km, hangisi önce gelirse".</summary>
+    public int? NextServiceKm { get; set; }
+
+    /// <summary>Müşteriye bu bakım için haber verilen gün. Kullanıcı işaretler, plan değişince boşalır.</summary>
+    public DateOnly? ServiceRemindedOn { get; set; }
+
     /// <summary>"34 abc 123" ve "34-ABC-123" aynı araçtır.</summary>
     public static string NormalizePlate(string plate) =>
         plate.Replace(" ", "").Replace("-", "").Replace('ı', 'I').Replace('İ', 'I').ToUpperInvariant();

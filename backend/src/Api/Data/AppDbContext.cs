@@ -74,7 +74,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, CurrentUser cu
             ConfigureShopEntity(e);
             BelongsTo<Vehicle, Customer>(e, x => new { x.ShopId, x.CustomerId });
             e.HasIndex(x => new { x.ShopId, x.Plate }).IsUnique();
-            e.ToTable(t => t.HasCheckConstraint("ck_vehicles_plate", $"plate ~ '{Vehicle.PlatePattern}'"));
+            e.HasIndex(x => new { x.ShopId, x.NextServiceOn });
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_vehicles_plate", $"plate ~ '{Vehicle.PlatePattern}'");
+                t.HasCheckConstraint("ck_vehicles_next_service_km", "next_service_km > 0");
+                // Kilometre ve "haber verildi" bilgisi, tarihi olan bir bakım planına aittir.
+                t.HasCheckConstraint("ck_vehicles_next_service_on",
+                    "next_service_on is not null or (next_service_km is null and service_reminded_on is null)");
+            });
         });
 
         model.Entity<Appointment>(e =>

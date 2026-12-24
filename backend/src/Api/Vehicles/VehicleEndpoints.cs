@@ -17,7 +17,9 @@ public record VehicleRequest(
     [MaxLength(50)] string? Model,
     [Range(1900, 2100)] int? Year);
 
-public record VehicleResponse(Guid Id, Guid CustomerId, string Plate, string? Brand, string? Model, int? Year);
+public record VehicleResponse(Guid Id, Guid CustomerId, string Plate, string? Brand, string? Model, int? Year,
+    DateOnly? NextServiceOn, int? NextServiceKm, DateOnly? ServiceRemindedOn);
+
 public record VehicleHistoryResponse(VehicleResponse Vehicle, CustomerResponse Customer, List<WorkOrderResponse> WorkOrders);
 
 public static class VehicleEndpoints
@@ -92,5 +94,6 @@ public static class VehicleEndpoints
         }
     }
 
-    private static VehicleResponse ToResponse(Vehicle v) => new(v.Id, v.CustomerId, v.Plate, v.Brand, v.Model, v.Year);
+    internal static VehicleResponse ToResponse(Vehicle v) => new(
+        v.Id, v.CustomerId, v.Plate, v.Brand, v.Model, v.Year, v.NextServiceOn, v.NextServiceKm, v.ServiceRemindedOn);
 }

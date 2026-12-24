@@ -28,6 +28,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { AppointmentForm } from '@/features/appointments/appointment-form'
 import { ArrivedButton } from '@/features/appointments/arrived-button'
 import { CustomerForm } from '@/features/customers/customer-form'
+import { NextService } from '@/features/reminders/next-service'
 import { VehicleForm } from '@/features/vehicles/vehicle-form'
 import {
   WorkOrderForm,
@@ -222,6 +223,14 @@ function History({ vehicle, customer, workOrders }: VehicleHistory) {
             </Button>
           </div>
         </>
+      )}
+      {editing === null && !appointmentDay && (
+        <NextService
+          vehicle={vehicle}
+          lastOdometerKm={
+            workOrders.find((o) => o.odometerKm !== null)?.odometerKm ?? null
+          }
+        />
       )}
       <section className='space-y-3'>
         <h2 className='text-lg font-semibold'>Yapılan işler</h2>

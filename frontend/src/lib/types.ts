@@ -31,6 +31,8 @@ export type WorkOrder = WorkOrderSummary & {
   vehicleBrand: string | null
   vehicleModel: string | null
   vehicleYear: number | null
+  nextServiceOn: string | null
+  nextServiceKm: number | null
   customerId: string
   customerPhone: string | null
   diagnosis: string | null
@@ -68,6 +70,21 @@ export type Appointment = {
   customerPhone: string | null
 }
 
+export type ServiceReminder = {
+  vehicleId: string
+  plate: string
+  brand: string | null
+  model: string | null
+  customerName: string
+  customerPhone: string | null
+  nextServiceOn: string
+  nextServiceKm: number | null
+  lastOdometerKm: number | null
+  /** Müşteriye haber verildiği işaretlenen gün */
+  remindedOn: string | null
+  appointmentOn: string | null
+}
+
 export type StatusChange = {
   id: string
   newStatus: WorkOrderStatus
@@ -83,6 +100,10 @@ export type VehicleHistory = {
     brand: string | null
     model: string | null
     year: number | null
+    /** Sonraki bakımın günü: 2027-06-24 */
+    nextServiceOn: string | null
+    nextServiceKm: number | null
+    serviceRemindedOn: string | null
   }
   customer: {
     id: string
@@ -96,7 +117,10 @@ export type VehicleHistory = {
 export type Customer = VehicleHistory['customer']
 
 export type CustomerDetail = Customer & {
-  vehicles: Omit<VehicleHistory['vehicle'], 'customerId'>[]
+  vehicles: Pick<
+    VehicleHistory['vehicle'],
+    'id' | 'plate' | 'brand' | 'model' | 'year'
+  >[]
   workOrders: WorkOrderSummary[]
 }
 

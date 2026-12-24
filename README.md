@@ -22,6 +22,7 @@ Görüntülerdeki bütün kişi, telefon ve plakalar uydurmadır.
 - Veresiye takibi, kısmi ödeme, ödeme iptali, patron için günlük ve aylık özet
 - Alış fiyatı ve kâr takibi, yalnızca patrona açık
 - Araç hazır olunca müşteriye hazır WhatsApp mesajı
+- Bakım hatırlatma: zamanı yaklaşan araçların listesi, tek dokunuşla mesaj veya randevu
 - İşlem kaydı: kim, neyi, ne zaman değiştirdi
 - Yazdırılabilir servis formu
 - Usta, kasiyer ve patron rolleri; telefonda rahat kullanılan arayüz

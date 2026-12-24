@@ -17,6 +17,7 @@ import {
   type Part,
   type Profit,
   type ProfitTotals,
+  type ServiceReminder,
   type StatusChange,
   type StockMovement,
   type User,
@@ -112,6 +113,13 @@ export const appointmentsQuery = (from: string, to = from) =>
     queryKey: ['appointments', from, to],
     queryFn: () => api<Appointment[]>(`/appointments?from=${from}&to=${to}`),
   })
+
+export const serviceRemindersQuery = queryOptions({
+  queryKey: ['service-reminders'],
+  queryFn: () => api<ServiceReminder[]>('/service-reminders'),
+  // Teslim, randevu ve müşteri düzeltmesi de listeyi değiştirir. Her açılışta yenilenir.
+  staleTime: 0,
+})
 
 export const vehicleHistoryQuery = (plate: string) =>
   queryOptions({

@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { LoadError } from '@/components/error-message'
 import { PlateSearch } from '@/components/plate-search'
 import { TodayAppointments } from '@/features/appointments/today-appointments'
+import { RemindersLink } from '@/features/reminders/reminders-link'
 import { OrderList } from '@/features/work-orders/order-list'
 
 type Filter =
@@ -68,6 +69,7 @@ function Home() {
         <PlateSearch />
       </div>
       <TodayAppointments />
+      <RemindersLink />
       <section className='space-y-4'>
         <div className='flex items-center justify-between gap-3'>
           <h2 className='text-lg font-semibold'>Şu an dükkanda</h2>

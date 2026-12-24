@@ -1,5 +1,6 @@
 import { formatMoney, formatPlate } from './format'
-import { type Me, type WorkOrder } from './types'
+import { formatService, isServiceDue } from './service'
+import { type Me, type ServiceReminder, type WorkOrder } from './types'
 
 /**
  * WhatsApp numarayı ülke koduyla ve yalnızca rakamla ister: "0532 123 45 67" → "905321234567".
@@ -19,6 +20,9 @@ export function whatsappNumber(phone: string): string | null {
   return /^(?!90)[1-9]\d{7,14}$/.test(foreign) ? foreign : null
 }
 
+const signature = (shop: Pick<Me, 'shopName' | 'shopPhone'>) =>
+  [shop.shopName, shop.shopPhone].filter(Boolean).join(', ')
+
 export function readyMessage(
   order: Pick<WorkOrder, 'customerName' | 'plate' | 'total'>,
   shop: Pick<Me, 'shopName' | 'shopPhone'>
@@ -28,11 +32,23 @@ export function readyMessage(
     `${formatPlate(order.plate)} plakalı aracınız hazır, teslim alabilirsiniz.`,
     // Garanti kapsamındaki ücretsiz işte tutar yazılmaz.
     order.total > 0 && `Tutar: ${formatMoney(order.total)}`,
-    [shop.shopName, shop.shopPhone].filter(Boolean).join(', '),
+    signature(shop),
   ]
     .filter(Boolean)
     .join('\n')
 }
+
+export const serviceMessage = (
+  reminder: ServiceReminder,
+  shop: Pick<Me, 'shopName' | 'shopPhone'>
+): string =>
+  [
+    `Merhaba ${reminder.customerName},`,
+    `${formatPlate(reminder.plate)} plakalı aracınızın bakım zamanı ${isServiceDue(reminder) ? 'geldi' : 'yaklaşıyor'}.`,
+    `Planlanan bakım: ${formatService(reminder)}`,
+    'Uygun olduğunuz günü yazarsanız randevu verelim.',
+    signature(shop),
+  ].join('\n')
 
 export const whatsappLink = (number: string, message: string) =>
   `https://wa.me/${number}?text=${encodeURIComponent(message)}`

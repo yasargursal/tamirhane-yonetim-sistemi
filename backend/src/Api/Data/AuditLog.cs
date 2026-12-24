@@ -23,7 +23,8 @@ public static class AuditLog
     {
         [typeof(Customer)] = new(e => e.Id, [nameof(Customer.FullName), nameof(Customer.Phone), nameof(Customer.Note)], []),
         [typeof(Vehicle)] = new(e => e.Id,
-            [nameof(Vehicle.Plate), nameof(Vehicle.CustomerId), nameof(Vehicle.Brand), nameof(Vehicle.Model), nameof(Vehicle.Year)], []),
+            [nameof(Vehicle.Plate), nameof(Vehicle.CustomerId), nameof(Vehicle.Brand), nameof(Vehicle.Model), nameof(Vehicle.Year),
+                nameof(Vehicle.NextServiceOn), nameof(Vehicle.NextServiceKm), nameof(Vehicle.ServiceRemindedOn)], []),
         [typeof(Appointment)] = new(e => ((Appointment)e).VehicleId,
             [nameof(Appointment.Status), nameof(Appointment.ScheduledOn), nameof(Appointment.ScheduledTime), nameof(Appointment.Complaint), nameof(Appointment.CancelReason)],
             [nameof(Appointment.VehicleId), nameof(Appointment.WorkOrderId)]),

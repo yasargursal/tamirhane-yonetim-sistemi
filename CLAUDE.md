@@ -3,7 +3,7 @@
 Sanayideki dükkanlar için sade bir yönetim sistemi. İlk hedef oto tamirhaneleri.
 Yaşar bu projeyi kendini geliştirmek ve CV'sine eklemek için yapıyor.
 
-**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi ile işlem kaydı ekranı da eklendi. Araç hazır olunca WhatsApp ile haber verme düğmesi eklendi. Kurulum adımları `README.md` dosyasında.
+**Durum (23 Aralık 2026):** İlk 4 adım tamamlandı, backend ilk sürüm için hazır. 5. adım (arayüz) bitti, Yaşar gerçek telefonda denedi. 6. adım (canlıya alma): demo https://tamirhane-demo.onrender.com adresinde yayında. 7. adımdan randevu eklendi (API, günlük ve haftalık görünüm, iş emrine dönüştürme). Alış fiyatı ve kâr takibi ile işlem kaydı ekranı da eklendi. Araç hazır olunca WhatsApp ile haber verme düğmesi ve bakım hatırlatma listesi eklendi. Kurulum adımları `README.md` dosyasında.
 
 ## Claude için çalışma kuralları
 
@@ -125,7 +125,7 @@ Aşağıda `shop_id` ve `created_at` tekrar yazılmadı. `?` boş bırakılabile
 | `shops` | id, name, phone?, next_work_order_no |
 | `users` | id, full_name, username (unique), password_hash, role (`owner`, `cashier`, `mechanic`), is_active |
 | `customers` | id, full_name, phone?, note? |
-| `vehicles` | id, customer_id, plate, brand?, model?, year? |
+| `vehicles` | id, customer_id, plate, brand?, model?, year?, next_service_on?, next_service_km?, service_reminded_on? |
 | `appointments` | id, vehicle_id, scheduled_on, scheduled_time, status, complaint, cancel_reason?, work_order_id? |
 | `work_orders` | id, number, customer_id, vehicle_id, assigned_user_id?, status, complaint, diagnosis?, odometer_km?, estimated_delivery_on?, delivered_at? |
 | `work_order_status_changes` | id, work_order_id, old_status?, new_status, user_id |
@@ -179,6 +179,14 @@ Kısıtlar ve indeksler:
 - Şikayet (`complaint`) müşterinin sözü, arıza tespiti (`diagnosis`) ustanın bulduğudur.
 - Satır tutarı kuruşa yuvarlanır, toplam yuvarlanmış tutarlardan hesaplanır.
 
+**Bakım hatırlatma**
+- Bir aracın tek bakım planı vardır ve `vehicles` üzerindedir. Eski planlar işlem kaydında görünür. Teslim formunda veya araç sayfasında yazılır; teslimde boş bırakılırsa kayıtlı plan değişmez.
+- Hatırlatmayı tarih tetikler, kilometre isteğe bağlıdır. Kilometre ancak araç dükkana gelince öğrenildiği için tek başına plan olamaz.
+- Liste (`/api/service-reminders`) her okumada hesaplanır, arka plan görevi yoktur. Bakımına en fazla 30 gün kalan, günü geçen veya son gelişinde kilometresi dolmuş araçlar girer. Dükkanda açık iş emri olan araç girmez.
+- Mesajın gönderildiği bilinemez, "Haber verildi" işaretini kullanıcı koyar ve geri alabilir. Plan değişince işaret silinir. Randevusu olan araca haber verilmesi istenmez.
+- Plan geçmiş bir güne veya 5 yıldan sonrasına yazılamaz.
+- Bütün roller görür ve düzeltir. Geniş ekranda sol menüde "Bakım" bölümüdür, telefonda Araçlar sayfasından açılır (`/reminders`).
+
 **Stok**
 - Parça iş emrine eklenince stok düşer, satır kaldırılınca veya iş emri iptal edilince geri gelir.
 - Parça silinmez. Patron "Parçayı kaldır" düğmesiyle `is_active` alanını kapatır ve istediğinde geri getirir.
@@ -223,7 +231,7 @@ WHERE id = @partId AND shop_id = @shopId AND quantity_on_hand >= @qty;
 
 | İşlem | Usta | Kasiyer | Patron |
 |---|:-:|:-:|:-:|
-| Müşteri, araç, randevu ve iş emri görme, ekleme | ✓ | ✓ | ✓ |
+| Müşteri, araç, randevu, bakım planı ve iş emri görme, ekleme | ✓ | ✓ | ✓ |
 | İş emrine parça ve işçilik ekleme | ✓ | ✓ | ✓ |
 | Teslim etme, ödeme alma, borçları görme | | ✓ | ✓ |
 | Stok girişi | | ✓ | ✓ |

@@ -77,6 +77,7 @@ app.MapDemoEndpoints();
 app.MapUserEndpoints();
 app.MapCustomerEndpoints();
 app.MapVehicleEndpoints();
+app.MapServiceReminderEndpoints();
 app.MapAppointmentEndpoints();
 app.MapWorkOrderEndpoints();
 app.MapPartEndpoints();

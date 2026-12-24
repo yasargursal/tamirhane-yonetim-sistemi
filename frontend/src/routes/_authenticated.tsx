@@ -13,6 +13,7 @@ import {
 } from '@tanstack/react-router'
 import {
   Boxes,
+  BellRing,
   CalendarDays,
   CarFront,
   ChartNoAxesColumn,
@@ -66,6 +67,14 @@ const sections = [
     label: 'Randevular',
     icon: CalendarDays,
     match: ['/appointments'],
+    desktopOnly: true,
+  },
+  {
+    to: '/reminders',
+    label: 'Bakım',
+    icon: BellRing,
+    match: ['/reminders'],
+    desktopOnly: true,
   },
   {
     to: '/customers',
@@ -123,7 +132,7 @@ function Layout() {
           aria-label='Bölümler'
           className='fixed inset-x-0 bottom-0 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:static md:flex-1 md:flex-col md:gap-1 md:border-t-0 md:pb-0'
         >
-          {sections.map(({ to, label, icon: Icon, match }) => {
+          {sections.map(({ to, label, icon: Icon, match, ...section }) => {
             // Usta borçları göremez, API de reddeder.
             if (to === '/accounts' && me.role === 'mechanic') return null
             if (to === '/summary' && me.role !== 'owner') return null
@@ -139,8 +148,8 @@ function Layout() {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary md:h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-sm md:hover:bg-accent/60 md:aria-[current=page]:bg-primary/10',
-                  // Telefonda alt menü dolu, randevulara Araçlar sayfasından ulaşılır.
-                  to === '/appointments' && 'hidden md:flex'
+                  // Telefonda alt menü dolu, bunlara Araçlar sayfasından ulaşılır.
+                  'desktopOnly' in section && 'hidden md:flex'
                 )}
               >
                 <Icon

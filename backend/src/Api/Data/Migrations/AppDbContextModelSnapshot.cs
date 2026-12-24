@@ -550,10 +550,22 @@ namespace Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("model");
 
+                    b.Property<int?>("NextServiceKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("next_service_km");
+
+                    b.Property<DateOnly?>("NextServiceOn")
+                        .HasColumnType("date")
+                        .HasColumnName("next_service_on");
+
                     b.Property<string>("Plate")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("plate");
+
+                    b.Property<DateOnly?>("ServiceRemindedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("service_reminded_on");
 
                     b.Property<Guid>("ShopId")
                         .HasColumnType("uuid")
@@ -572,12 +584,19 @@ namespace Api.Data.Migrations
                     b.HasIndex("ShopId", "CustomerId")
                         .HasDatabaseName("ix_vehicles_shop_id_customer_id");
 
+                    b.HasIndex("ShopId", "NextServiceOn")
+                        .HasDatabaseName("ix_vehicles_shop_id_next_service_on");
+
                     b.HasIndex("ShopId", "Plate")
                         .IsUnique()
                         .HasDatabaseName("ix_vehicles_shop_id_plate");
 
                     b.ToTable("vehicles", null, t =>
                         {
+                            t.HasCheckConstraint("ck_vehicles_next_service_km", "next_service_km > 0");
+
+                            t.HasCheckConstraint("ck_vehicles_next_service_on", "next_service_on is not null or (next_service_km is null and service_reminded_on is null)");
+
                             t.HasCheckConstraint("ck_vehicles_plate", "plate ~ '^[A-Z0-9]+$'");
                         });
                 });
